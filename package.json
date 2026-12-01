@@ -1,0 +1,35 @@
+{
+  "name": "scholara",
+  "private": true,
+  "packageManager": "pnpm@10.24.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @scholara/shared --filter @scholara/api --filter @scholara/web dev",
+    "build": "pnpm --filter @scholara/shared build && pnpm --filter @scholara/api build && pnpm --filter @scholara/web build",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm --filter @scholara/shared build && pnpm -r typecheck",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "db:generate": "pnpm --filter @scholara/api db:generate",
+    "db:migrate": "pnpm --filter @scholara/api db:migrate",
+    "db:deploy": "pnpm --filter @scholara/api db:deploy",
+    "db:seed": "pnpm --filter @scholara/api db:seed",
+    "admin:create": "pnpm --filter @scholara/api admin:create"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "eslint": "^9.39.1",
+    "@eslint/js": "^9.39.1",
+    "typescript-eslint": "^8.48.0",
+    "eslint-plugin-react-hooks": "^7.0.1",
+    "globals": "^16.5.0",
+    "prettier": "^3.7.3",
+    "vitest": "^3.2.4",
+    "@playwright/test": "^1.57.0",
+    "@types/node": "^22.19.0"
+  }
+}
