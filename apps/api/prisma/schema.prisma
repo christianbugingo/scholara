@@ -1,233 +1,264 @@
 generator client {
- provider = "prisma-client-js"
+  provider = "prisma-client-js"
 }
+
 datasource db {
- provider = "postgresql"
- url = env("DATABASE_URL")
- directUrl = env("DIRECT_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
+
 enum ProviderType {
- UNIVERSITY
- GOVERNMENT
- FOUNDATION
- ORGANIZATION
- OTHER
+  UNIVERSITY
+  GOVERNMENT
+  FOUNDATION
+  ORGANIZATION
+  OTHER
 }
+
 enum Region {
- AFRICA
- EUROPE
- ASIA
- NORTH_AMERICA
- SOUTH_AMERICA
- OCEANIA
- GLOBAL
+  AFRICA
+  EUROPE
+  ASIA
+  NORTH_AMERICA
+  SOUTH_AMERICA
+  OCEANIA
+  GLOBAL
 }
+
 enum DegreeLevel {
- BACHELOR
- MASTER
- PHD
- POSTDOC
- INTERNSHIP
+  BACHELOR
+  MASTER
+  PHD
+  POSTDOC
+  INTERNSHIP
 }
+
 enum FundingType {
- FULL
- PARTIAL
- TUITION_ONLY
- STIPEND_ONLY
+  FULL
+  PARTIAL
+  TUITION_ONLY
+  STIPEND_ONLY
 }
+
 enum EnglishRequirement {
- REQUIRED
- WAIVED
- ALTERNATIVE_ACCEPTED
- NOT_SPECIFIED
+  REQUIRED
+  WAIVED
+  ALTERNATIVE_ACCEPTED
+  NOT_SPECIFIED
 }
+
 enum ScholarshipStatus {
- DRAFT
- PENDING_REVIEW
- PUBLISHED
- ARCHIVED
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+  ARCHIVED
 }
+
 enum ScholarshipSource {
- MANUAL
- AI_MAGIC_PASTE
- AI_PIPELINE
+  MANUAL
+  AI_MAGIC_PASTE
+  AI_PIPELINE
 }
+
 enum AdminRole {
- ADMIN
- EDITOR
+  ADMIN
+  EDITOR
 }
+
 enum IngestionType {
- RSS
- SCRAPER
+  RSS
+  SCRAPER
 }
+
 enum EventType {
- VIEW
- OUTBOUND_CLICK
- BOOKMARK
+  VIEW
+  OUTBOUND_CLICK
+  BOOKMARK
 }
+
 enum ResourceType {
- SOP_SAMPLE
- CV_TEMPLATE
- EMAIL_TEMPLATE
+  SOP_SAMPLE
+  CV_TEMPLATE
+  EMAIL_TEMPLATE
 }
+
 model Scholarship {
- id String @id @default(cuid())
- slug String @unique
- title String
- providerName String
- providerType ProviderType
- hostCountry String @db.Char(2)
- hostRegion Region
- degreeLevels DegreeLevel[]
- fieldsOfStudy String[]
- fundingType FundingType
- summary String
- description String
- coveredItems Json @default("[]")
- outOfPocketItems Json @default("[]")
- englishRequirement EnglishRequirement @default(NOT_SPECIFIED)
- englishNotes String?
- minGpa Float?
- gpaScale Float?
- maxAge Int?
- minWorkExperienceYears Float?
- openToAfricanStudents Boolean @default(false)
- eligibleRegions Region[]
- eligibleCountries String[]
- excludedCountries String[]
- deadline DateTime? @db.Date
- isRolling Boolean @default(false)
- officialUrl String
- linkVerifiedAt DateTime?
- linkCheckFailedAt DateTime?
- requiredDocuments Json @default("[]")
- bannerImageUrl String?
- tags String[]
- status ScholarshipStatus @default(DRAFT)
- source ScholarshipSource @default(MANUAL)
- sourceUrl String? @unique
- aiConfidence Float?
- dedupeKey String @unique
- isSample Boolean @default(false)
- publishedAt DateTime?
- createdAt DateTime @default(now())
- updatedAt DateTime @updatedAt
- bookmarks Bookmark[]
- checklists ChecklistProgress[]
- alerts DeadlineAlertLog[]
- events ScholarshipEvent[]
- @@index([status, deadline])
- @@index([status, publishedAt])
- @@index([hostCountry, fundingType])
- @@index([hostRegion])
- @@index([englishRequirement])
- @@index([openToAfricanStudents])
- @@index([degreeLevels], type: Gin)
- @@index([eligibleCountries], type: Gin)
- @@index([eligibleRegions], type: Gin)
- @@index([fieldsOfStudy], type: Gin)
- @@index([tags], type: Gin)
+  id                     String              @id @default(cuid())
+  slug                   String              @unique
+  title                  String
+  providerName           String
+  providerType           ProviderType
+  hostCountry            String              @db.Char(2)
+  hostRegion             Region
+  degreeLevels           DegreeLevel[]
+  fieldsOfStudy          String[]
+  fundingType            FundingType
+  summary                String
+  description            String
+  coveredItems           Json                @default("[]")
+  outOfPocketItems       Json                @default("[]")
+  englishRequirement     EnglishRequirement  @default(NOT_SPECIFIED)
+  englishNotes           String?
+  minGpa                 Float?
+  gpaScale               Float?
+  maxAge                 Int?
+  minWorkExperienceYears Float?
+  openToAfricanStudents  Boolean             @default(false)
+  eligibleRegions        Region[]
+  eligibleCountries      String[]
+  excludedCountries      String[]
+  deadline               DateTime?           @db.Date
+  isRolling              Boolean             @default(false)
+  officialUrl            String
+  linkVerifiedAt         DateTime?
+  linkCheckFailedAt      DateTime?
+  requiredDocuments      Json                @default("[]")
+  bannerImageUrl         String?
+  tags                   String[]
+  status                 ScholarshipStatus   @default(DRAFT)
+  source                 ScholarshipSource   @default(MANUAL)
+  sourceUrl              String?             @unique
+  aiConfidence           Float?
+  dedupeKey              String              @unique
+  isSample               Boolean             @default(false)
+  publishedAt            DateTime?
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+  bookmarks              Bookmark[]
+  checklists             ChecklistProgress[]
+  alerts                 DeadlineAlertLog[]
+  events                 ScholarshipEvent[]
+
+  @@index([status, deadline])
+  @@index([status, publishedAt])
+  @@index([hostCountry, fundingType])
+  @@index([hostRegion])
+  @@index([englishRequirement])
+  @@index([openToAfricanStudents])
+  @@index([degreeLevels], type: Gin)
+  @@index([eligibleCountries], type: Gin)
+  @@index([eligibleRegions], type: Gin)
+  @@index([fieldsOfStudy], type: Gin)
+  @@index([tags], type: Gin)
 }
+
 model AdminUser {
- id String @id @default(cuid())
- email String @unique
- passwordHash String
- role AdminRole @default(ADMIN)
- lastLoginAt DateTime?
- createdAt DateTime @default(now())
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  role         AdminRole @default(ADMIN)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
 }
+
 model User {
- id String @id @default(cuid())
- email String @unique
- passwordHash String?
- googleId String? @unique
- name String?
- emailVerifiedAt DateTime?
- createdAt DateTime @default(now())
- bookmarks Bookmark[]
- checklists ChecklistProgress[]
- alerts DeadlineAlertLog[]
+  id              String              @id @default(cuid())
+  email           String              @unique
+  passwordHash    String?
+  googleId        String?             @unique
+  name            String?
+  emailVerifiedAt DateTime?
+  createdAt       DateTime            @default(now())
+  bookmarks       Bookmark[]
+  checklists      ChecklistProgress[]
+  alerts          DeadlineAlertLog[]
 }
+
 model Bookmark {
- userId String
- scholarshipId String
- createdAt DateTime @default(now())
- user User @relation(fields:[userId], references:[id], onDelete:Cascade)
- scholarship Scholarship @relation(fields:[scholarshipId], references:[id], onDelete:Cascade)
- @@id([userId, scholarshipId])
- @@index([scholarshipId])
+  userId        String
+  scholarshipId String
+  createdAt     DateTime    @default(now())
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scholarship   Scholarship @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
+
+  @@id([userId, scholarshipId])
+  @@index([scholarshipId])
 }
+
 model ChecklistProgress {
- userId String
- scholarshipId String
- completedKeys String[]
- updatedAt DateTime @updatedAt
- user User @relation(fields:[userId], references:[id], onDelete:Cascade)
- scholarship Scholarship @relation(fields:[scholarshipId], references:[id], onDelete:Cascade)
- @@id([userId, scholarshipId])
+  userId        String
+  scholarshipId String
+  completedKeys String[]
+  updatedAt     DateTime    @updatedAt
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scholarship   Scholarship @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
+
+  @@id([userId, scholarshipId])
 }
+
 model DeadlineAlertLog {
- id String @id @default(cuid())
- userId String
- scholarshipId String
- daysBefore Int
- sentAt DateTime @default(now())
- user User @relation(fields:[userId], references:[id], onDelete:Cascade)
- scholarship Scholarship @relation(fields:[scholarshipId], references:[id], onDelete:Cascade)
- @@unique([userId, scholarshipId, daysBefore])
- @@index([scholarshipId])
+  id            String      @id @default(cuid())
+  userId        String
+  scholarshipId String
+  daysBefore    Int
+  sentAt        DateTime    @default(now())
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scholarship   Scholarship @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, scholarshipId, daysBefore])
+  @@index([scholarshipId])
 }
+
 model IngestionSource {
- id String @id @default(cuid())
- type IngestionType
- url String @unique
- name String
- enabled Boolean @default(true)
- lastRunAt DateTime?
- runs IngestionRun[]
+  id        String         @id @default(cuid())
+  type      IngestionType
+  url       String         @unique
+  name      String
+  enabled   Boolean        @default(true)
+  lastRunAt DateTime?
+  runs      IngestionRun[]
 }
+
 model IngestionRun {
- id String @id @default(cuid())
- sourceId String?
- source IngestionSource? @relation(fields:[sourceId], references:[id], onDelete:SetNull)
- startedAt DateTime @default(now())
- finishedAt DateTime?
- fetched Int @default(0)
- extracted Int @default(0)
- duplicates Int @default(0)
- failed Int @default(0)
- errors Json @default("[]")
- @@index([sourceId, startedAt])
+  id         String           @id @default(cuid())
+  sourceId   String?
+  source     IngestionSource? @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  startedAt  DateTime         @default(now())
+  finishedAt DateTime?
+  fetched    Int              @default(0)
+  extracted  Int              @default(0)
+  duplicates Int              @default(0)
+  failed     Int              @default(0)
+  errors     Json             @default("[]")
+
+  @@index([sourceId, startedAt])
 }
+
 model SiteSetting {
- key String @id
- value Json
- updatedAt DateTime @updatedAt
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
 }
+
 model ScholarshipEvent {
- id String @id @default(cuid())
- scholarshipId String
- type EventType
- countryCode String? @db.Char(2)
- createdAt DateTime @default(now())
- scholarship Scholarship @relation(fields:[scholarshipId], references:[id], onDelete:Cascade)
- @@index([type, createdAt])
- @@index([scholarshipId, createdAt])
+  id            String      @id @default(cuid())
+  scholarshipId String
+  type          EventType
+  countryCode   String?     @db.Char(2)
+  createdAt     DateTime    @default(now())
+  scholarship   Scholarship @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
+
+  @@index([type, createdAt])
+  @@index([scholarshipId, createdAt])
 }
+
 model Resource {
- id String @id @default(cuid())
- type ResourceType
- title String
- slug String @unique
- content String?
- fileUrl String?
- status ScholarshipStatus @default(DRAFT)
- createdAt DateTime @default(now())
- updatedAt DateTime @updatedAt
- @@index([status, type])
+  id        String            @id @default(cuid())
+  type      ResourceType
+  title     String
+  slug      String            @unique
+  content   String?
+  fileUrl   String?
+  status    ScholarshipStatus @default(DRAFT)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@index([status, type])
 }
+
 model JobLock {
- name String @id
- token String
- expiresAt DateTime
+  name      String   @id
+  token     String
+  expiresAt DateTime
 }
