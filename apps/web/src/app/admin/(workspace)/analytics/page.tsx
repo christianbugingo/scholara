@@ -1,0 +1,25 @@
+import { adminApi } from '@/lib/admin';
+export default async function Analytics() {
+  const data = await adminApi<{
+    statuses: { status: string; _count: number }[];
+    events: { type: string; _count: number }[];
+    windowDays: number;
+  }>('/analytics');
+  return (
+    <>
+      <h1>Analytics</h1>
+      <p className="muted">
+        Anonymous events over the last {data.windowDays} days. Event collection
+        arrives with the public experience in Phase 2.
+      </p>
+      <div className="grid">
+        {['VIEW', 'OUTBOUND_CLICK', 'BOOKMARK'].map((type) => (
+          <article className="card" key={type}>
+            <p>{type.replaceAll('_', ' ')}</p>
+            <h2>{data.events.find((e) => e.type === type)?._count ?? 0}</h2>
+          </article>
+        ))}
+      </div>
+    </>
+  );
+}
