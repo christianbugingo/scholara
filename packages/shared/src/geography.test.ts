@@ -38,7 +38,7 @@ describe('country catalog', () => {
         hostCountry: 'united-kingdom',
         nationality: 'Nigeria',
       }),
-    ).toMatchObject({ hostCountry: 'GB', nationality: 'NG' });
+    ).toMatchObject({ hostCountry: ['GB'], nationality: 'NG' });
     expect(
       filterSchema.safeParse({ hostCountry: 'unknown-country' }).success,
     ).toBe(false);

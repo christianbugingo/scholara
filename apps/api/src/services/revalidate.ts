@@ -1,6 +1,8 @@
+import { clearFacetCache } from './facet-cache';
 import { config } from '../config';
 import { logger } from '../logger';
 export async function revalidate() {
+  clearFacetCache();
   try {
     const r = await fetch(new URL('/api/revalidate', config.WEB_URL), {
       method: 'POST',

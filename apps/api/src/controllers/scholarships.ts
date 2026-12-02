@@ -46,3 +46,7 @@ export const banner: RequestHandler = async (req, res) => {
   if (!req.file) throw new AppError(400, 'Image required');
   res.status(201).json({ url: await imageStorage.upload(req.file.buffer) });
 };
+
+export const related: RequestHandler = async (req, res) => {
+  res.json(await service.related(slugSchema.parse(req.params.slug)));
+};

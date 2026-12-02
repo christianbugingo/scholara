@@ -21,10 +21,20 @@ async function main() {
   void _id;
   void _created;
   void _updated;
+  const yesterday = new Date();
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  yesterday.setUTCHours(0, 0, 0, 0);
   const future = new Date();
   future.setUTCDate(future.getUTCDate() + 7);
   future.setUTCHours(0, 0, 0, 0);
   for (const fixture of [
+    {
+      slug: 'sample-phase2-closed',
+      title: 'FAKE TEST FIXTURE — recently closed award',
+      deadline: yesterday,
+      degreeLevels: ['MASTER'] as const,
+      hostCountry: 'DE',
+    },
     {
       slug: 'sample-phase2-expired',
       title: 'FAKE TEST FIXTURE — expired award',

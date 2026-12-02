@@ -1,56 +1,85 @@
 import { prisma } from '../db';
-import { buildWhere } from './scholarships';
+import { buildSearchWhere } from './search';
+import { Prisma } from '@prisma/client';
+import { utcDay } from '@scholara/shared';
 import type { ScholarshipFilters } from '@scholara/shared';
 export const publishingRepository = {
-  sitemap: () =>
-    prisma.scholarship.findMany({
-      where: {
-        status: 'PUBLISHED',
-        isSample: false,
-        OR: [
-          { isRolling: true },
-          { deadline: null },
-          {
-            deadline: { gte: new Date(new Date().toISOString().slice(0, 10)) },
-          },
-        ],
-      },
-      select: {
-        slug: true,
-        updatedAt: true,
-        hostCountry: true,
-        degreeLevels: true,
-      },
-    }),
+  async sitemap() {
+    const today = utcDay();
+    const grace = new Date(today);
+    grace.setUTCDate(grace.getUTCDate() - 30);
+    const [scholarships, active] = await Promise.all([
+      prisma.scholarship.findMany({
+        where: {
+          status: 'PUBLISHED',
+          isSample: false,
+          OR: [
+            { isRolling: true },
+            { deadline: null },
+            { deadline: { gte: grace } },
+          ],
+        },
+        select: {
+          slug: true,
+          updatedAt: true,
+          hostCountry: true,
+          degreeLevels: true,
+        },
+      }),
+      prisma.scholarship.findMany({
+        where: {
+          status: 'PUBLISHED',
+          isSample: false,
+          OR: [
+            { isRolling: true },
+            { deadline: null },
+            { deadline: { gte: today } },
+          ],
+        },
+        select: {
+          hostCountry: true,
+          degreeLevels: true,
+          openToAfricanStudents: true,
+          eligibleRegions: true,
+        },
+      }),
+    ]);
+    return {
+      scholarships,
+      robots: { disallow: ['/admin', '/api/'] },
+      countries: [...new Set(active.map((s) => s.hostCountry))],
+      degrees: [...new Set(active.flatMap((s) => s.degreeLevels))],
+      africa: active.some(
+        (s) =>
+          s.openToAfricanStudents ||
+          s.eligibleRegions.includes('AFRICA') ||
+          s.eligibleRegions.includes('GLOBAL'),
+      ),
+    };
+  },
   async facets(filters: ScholarshipFilters) {
+    const where = buildSearchWhere(filters);
     const [hostCountries, fundingTypes, englishRequirements, degrees] =
       await Promise.all([
-        prisma.scholarship.groupBy({
-          by: ['hostCountry'],
-          where: buildWhere({ ...filters, hostCountry: undefined }),
-          _count: true,
-        }),
-        prisma.scholarship.groupBy({
-          by: ['fundingType'],
-          where: buildWhere({ ...filters, fundingType: undefined }),
-          _count: true,
-        }),
-        prisma.scholarship.groupBy({
-          by: ['englishRequirement'],
-          where: buildWhere({ ...filters, englishRequirement: undefined }),
-          _count: true,
-        }),
-        prisma.scholarship.groupBy({
-          by: ['degreeLevels'],
-          where: buildWhere({ ...filters, degreeLevel: undefined }),
-          _count: true,
-        }),
+        prisma.$queryRaw<{ hostCountry: string; _count: number }[]>(
+          Prisma.sql`SELECT s."hostCountry",count(*)::int AS "_count" FROM "Scholarship" s WHERE ${where} GROUP BY s."hostCountry"`,
+        ),
+        prisma.$queryRaw<{ fundingType: string; _count: number }[]>(
+          Prisma.sql`SELECT s."fundingType",count(*)::int AS "_count" FROM "Scholarship" s WHERE ${where} GROUP BY s."fundingType"`,
+        ),
+        prisma.$queryRaw<{ englishRequirement: string; _count: number }[]>(
+          Prisma.sql`SELECT s."englishRequirement",count(*)::int AS "_count" FROM "Scholarship" s WHERE ${where} GROUP BY s."englishRequirement"`,
+        ),
+        prisma.$queryRaw<{ degree: string; count: number }[]>(
+          Prisma.sql`SELECT degree::text,count(DISTINCT s."id")::int AS count FROM "Scholarship" s CROSS JOIN LATERAL unnest(s."degreeLevels") degree WHERE ${where} GROUP BY degree`,
+        ),
       ]);
-    const degreeLevels: Record<string, number> = {};
-    for (const row of degrees)
-      for (const degree of row.degreeLevels)
-        degreeLevels[degree] = (degreeLevels[degree] ?? 0) + row._count;
-    return { hostCountries, fundingTypes, englishRequirements, degreeLevels };
+    return {
+      hostCountries,
+      fundingTypes,
+      englishRequirements,
+      degreeLevels: Object.fromEntries(degrees.map((d) => [d.degree, d.count])),
+    };
   },
   pending: (limit: number) =>
     prisma.scholarship.findMany({

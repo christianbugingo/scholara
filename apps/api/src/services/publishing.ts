@@ -1,9 +1,12 @@
 import { publishingRepository as repo } from '../repositories/publishing';
 import { revalidate } from './revalidate';
 import { AppError } from '../errors';
+import { cachedFacets } from './facet-cache';
+import type { ScholarshipFilters } from '@scholara/shared';
 export const publishingService = {
   sitemap: repo.sitemap,
-  facets: repo.facets,
+  facets: (filters: ScholarshipFilters) =>
+    cachedFacets(filters, () => repo.facets(filters)),
   pending: repo.pending,
   analytics: repo.analytics,
   async moderate(ids: string[], approve: boolean, single = false) {

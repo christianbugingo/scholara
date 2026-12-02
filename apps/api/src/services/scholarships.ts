@@ -1,5 +1,5 @@
 import { dedupeKey } from '../utils/dedupe';
-import type { ScholarshipInput } from '@scholara/shared';
+import { deadlineState, type ScholarshipInput } from '@scholara/shared';
 import { scholarshipRepository as repo } from '../repositories/scholarships';
 import { AppError } from '../errors';
 import { revalidate } from './revalidate';
@@ -46,12 +46,11 @@ export async function publicDetail(slug: string) {
   const item = await repo.bySlug(slug);
   if (!item || item.status !== 'PUBLISHED')
     throw new AppError(404, 'Scholarship not found');
-  if (
-    !item.isRolling &&
-    item.deadline &&
-    item.deadline.getTime() <
-      new Date(new Date().toISOString().slice(0, 10)).getTime()
-  )
-    throw new AppError(410, 'This scholarship has closed');
+  if (deadlineState(item) === 'gone')
+    throw new AppError(410, 'This scholarship closed more than 30 days ago');
   return item;
+}
+
+export async function related(slug: string) {
+  return repo.related(await publicDetail(slug));
 }

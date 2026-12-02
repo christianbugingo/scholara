@@ -36,6 +36,7 @@ router.post('/admin/auth/logout', auth.logoutController);
 router.get('/admin/auth/me', requireAdmin, auth.meController);
 router.get('/scholarships', scholarships.list());
 router.get('/scholarships/:slug', scholarships.detail);
+router.get('/scholarships/:slug/related', scholarships.related);
 router.post(
   '/scholarships/:slug/events',
   rateLimit({

@@ -185,50 +185,140 @@ export const slugSchema = z
   .string()
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   .max(180);
+
+const regionSchema = scholarshipFields.shape.hostRegion;
+const countryFilter = z.preprocess(
+  (v) => (typeof v === 'string' ? (findCountry(v)?.code ?? v) : v),
+  isoCountry,
+);
+function multi<T extends z.ZodTypeAny>(schema: T) {
+  return z
+    .preprocess(
+      (value) =>
+        value === undefined || value === ''
+          ? []
+          : Array.isArray(value)
+            ? value
+            : typeof value === 'string'
+              ? value.split(',')
+              : value,
+      z
+        .array(schema)
+        .max(50)
+        .transform((values) => [...new Set(values)]),
+    )
+    .default([]);
+}
 export const filterSchema = z
   .object({
-    page: z.coerce.number().int().min(1).default(1),
+    page: z.coerce.number().int().min(1).max(100000).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(20),
-    q: z.string().max(200).optional(),
+    q: z.string().trim().max(200).optional(),
     status: z.enum(statuses).optional(),
-    nationality: z
-      .preprocess(
-        (v) => (typeof v === 'string' ? (findCountry(v)?.code ?? v) : v),
-        isoCountry,
-      )
-      .optional(),
-    region: z
-      .enum([
-        'AFRICA',
-        'EUROPE',
-        'ASIA',
-        'NORTH_AMERICA',
-        'SOUTH_AMERICA',
-        'OCEANIA',
-        'GLOBAL',
-      ])
-      .optional(),
-    degreeLevel: z.enum(degreeLevels).optional(),
-    hostCountry: z
-      .preprocess(
-        (v) => (typeof v === 'string' ? (findCountry(v)?.code ?? v) : v),
-        isoCountry,
-      )
-      .optional(),
-    fundingType: scholarshipFields.shape.fundingType.optional(),
+    eligibleCountry: countryFilter.optional(),
+    eligibleRegion: regionSchema.optional(),
+    nationality: countryFilter.optional(),
+    region: regionSchema.optional(),
+    degreeLevel: multi(z.enum(degreeLevels)),
+    hostCountry: multi(countryFilter),
+    fundingType: multi(scholarshipFields.shape.fundingType),
     englishRequirement: z
       .union([
         scholarshipFields.shape.englishRequirement,
         z.literal('NOT_REQUIRED'),
       ])
       .optional(),
-    openToAfricanStudents: z.enum(['true', 'false']).optional(),
-    deadlineWindow: z
-      .enum(['closing-soon', 'next-3-months', 'open'])
+    openToAfricanStudents: z
+      .preprocess(
+        (v) => (v === 'true' ? true : v === 'false' ? false : v),
+        z.boolean(),
+      )
       .optional(),
-    sort: z.enum(['newest', 'deadline']).default('newest'),
+    deadlineWindow: z
+      .preprocess(
+        (v) =>
+          v === 'closing-soon'
+            ? 'closingSoon'
+            : v === 'next-3-months'
+              ? 'next3Months'
+              : v,
+        z.enum(['closingSoon', 'next3Months', 'rolling', 'open']),
+      )
+      .optional(),
+    sort: z.enum(['newest', 'deadline', 'relevance']).optional(),
   })
-  .strict();
+  .strict()
+  .transform((v) => ({
+    ...v,
+    eligibleCountry: v.eligibleCountry ?? v.nationality,
+    eligibleRegion: v.eligibleRegion ?? v.region,
+    sort: v.sort ?? (v.q ? 'relevance' : 'newest'),
+  }));
+export type FilterFacets = {
+  hostCountries: { hostCountry: string; _count: number }[];
+  fundingTypes: { fundingType: string; _count: number }[];
+  englishRequirements: { englishRequirement: string; _count: number }[];
+  degreeLevels: Record<string, number>;
+};
+export type SitemapData = {
+  scholarships: {
+    slug: string;
+    updatedAt: string;
+    hostCountry: string;
+    degreeLevels: string[];
+  }[];
+  countries: string[];
+  degrees: string[];
+  africa: boolean;
+  robots: { disallow: string[] };
+};
+export function utcDay(value: Date | string = new Date()) {
+  const d = new Date(value);
+  return new Date(
+    Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()),
+  );
+}
+export function daysUntil(
+  deadline: Date | string,
+  now: Date | string = new Date(),
+) {
+  return Math.round(
+    (utcDay(deadline).getTime() - utcDay(now).getTime()) / 86400000,
+  );
+}
+export function deadlineState(
+  item: { isRolling: boolean; deadline: Date | string | null },
+  now: Date | string = new Date(),
+): 'rolling' | 'unknown' | 'open' | 'closed' | 'gone' {
+  if (item.isRolling) return 'rolling';
+  if (!item.deadline) return 'unknown';
+  const days = daysUntil(item.deadline, now);
+  return days >= 0 ? 'open' : days >= -30 ? 'closed' : 'gone';
+}
+export function deadlineRange(
+  window: 'closingSoon' | 'next3Months',
+  now: Date = new Date(),
+) {
+  const from = utcDay(now);
+  let through: Date;
+  if (window === 'closingSoon') {
+    through = new Date(from);
+    through.setUTCDate(through.getUTCDate() + 30);
+  } else {
+    const targetMonth = from.getUTCMonth() + 3;
+    const lastDay = new Date(
+      Date.UTC(from.getUTCFullYear(), targetMonth + 1, 0),
+    ).getUTCDate();
+    through = new Date(
+      Date.UTC(
+        from.getUTCFullYear(),
+        targetMonth,
+        Math.min(from.getUTCDate(), lastDay),
+      ),
+    );
+  }
+  return { from, through };
+}
 export const settingsSchema = z.object({ autoPublish: z.boolean() }).strict();
 export const bulkSchema = z
   .object({ ids: z.array(idSchema).min(1).max(100) })
@@ -298,3 +388,5 @@ export function isOfficialLinkVerified(item: {
     (!item.linkCheckFailedAt || Date.parse(item.linkCheckFailedAt) < checked)
   );
 }
+
+export { z } from 'zod';
