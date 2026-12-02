@@ -121,6 +121,7 @@ model Scholarship {
   source                 ScholarshipSource   @default(MANUAL)
   sourceUrl              String?             @unique
   aiConfidence           Float?
+  intakeYear             Int?
   dedupeKey              String              @unique
   isSample               Boolean             @default(false)
   publishedAt            DateTime?
@@ -206,9 +207,11 @@ model IngestionSource {
   type      IngestionType
   url       String         @unique
   name      String
-  enabled   Boolean        @default(true)
+  enabled   Boolean        @default(false)
   lastRunAt DateTime?
   runs      IngestionRun[]
+
+  @@index([enabled, lastRunAt])
 }
 
 model IngestionRun {

@@ -21,6 +21,14 @@ const schema = z.object({
   SUPABASE_SERVICE_KEY: z.string().optional(),
   SUPABASE_STORAGE_BUCKET: z.string().default('scholarship-banners'),
   LLM_PROVIDER: z.enum(['gemini', 'groq']).default('gemini'),
+  GEMINI_MODEL: z
+    .string()
+    .regex(/^[a-zA-Z0-9.-]+$/)
+    .default('gemini-3.5-flash-lite'),
+  GROQ_MODEL: z.string().min(1).max(100).default('openai/gpt-oss-20b'),
+  AI_MIN_CONFIDENCE: z.coerce.number().min(0).max(1).default(0.85),
+  INGESTION_MAX_ITEMS: z.coerce.number().int().min(1).max(20).default(3),
+  CRAWLER_USER_AGENT: z.string().min(10).max(200).default('ScholaraBot/1.0'),
   GEMINI_API_KEY: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
   RESEND_API_KEY: z.string().optional(),

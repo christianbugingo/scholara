@@ -136,6 +136,7 @@ export const scholarshipFields = z
       .default('MANUAL'),
     sourceUrl: safeUrl.nullable().default(null),
     aiConfidence: z.number().min(0).max(1).nullable().default(null),
+    intakeYear: z.number().int().min(2000).max(2200).nullable().default(null),
     isSample: z.boolean().default(false),
   })
   .strict();
@@ -390,3 +391,77 @@ export function isOfficialLinkVerified(item: {
 }
 
 export { z } from 'zod';
+
+// AI returns nullable facts; missing required publication fields must be reviewed,
+// rather than filled with guesses. Editorial/system fields are server-owned.
+function nullableFact<T extends z.ZodTypeAny>(
+  field: T,
+): z.ZodType<z.output<T> | null> {
+  return (
+    field instanceof z.ZodDefault ? field.removeDefault() : field
+  ).nullable();
+}
+const factFields = scholarshipFields.omit({
+  slug: true,
+  status: true,
+  source: true,
+  sourceUrl: true,
+  aiConfidence: true,
+  isSample: true,
+  bannerImageUrl: true,
+  intakeYear: true,
+}).shape;
+const nullableFacts = Object.fromEntries(
+  Object.entries(factFields).map(([key, field]) => [key, nullableFact(field)]),
+) as {
+  [K in keyof typeof factFields]: z.ZodType<z.output<
+    (typeof factFields)[K]
+  > | null>;
+};
+export const aiFactsSchema = z.object(nullableFacts).strict();
+export const aiExtractionSchema = z
+  .object({
+    facts: aiFactsSchema,
+    intakeYear: z.number().int().min(2000).max(2200).nullable(),
+    confidence: z.number().min(0).max(1),
+    evidence: z
+      .array(
+        z
+          .object({
+            field: z.string().max(160),
+            quote: z.string().min(1).max(1000),
+          })
+          .strict(),
+      )
+      .max(100),
+  })
+  .strict();
+export type AiExtraction = z.infer<typeof aiExtractionSchema>;
+export const magicPasteSchema = z
+  .object({
+    url: safeUrl.optional(),
+    text: z.string().trim().min(40).max(60000).optional(),
+    sourceUrl: safeUrl.optional(),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    if (!v.url && !v.text)
+      ctx.addIssue({ code: 'custom', message: 'Provide a URL or source text' });
+    if (v.text && !v.sourceUrl)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['sourceUrl'],
+        message: 'Source URL is required for pasted text',
+      });
+    if (v.url && v.text)
+      ctx.addIssue({ code: 'custom', message: 'Choose URL or text, not both' });
+  });
+export const ingestionSourceSchema = z
+  .object({
+    name: z.string().trim().min(1).max(160),
+    type: z.enum(['RSS', 'SCRAPER']),
+    url: safeUrl,
+    enabled: z.boolean().default(false),
+  })
+  .strict();
+export type IngestionSourceInput = z.infer<typeof ingestionSourceSchema>;
