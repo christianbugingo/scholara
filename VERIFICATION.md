@@ -1,3 +1,13 @@
+# Admin dashboard login fix — 2 December 2026
+
+The dashboard failed after authentication because the configured Supabase transaction-pooler DATABASE_URL (port 6543) omitted `pgbouncer=true`. Read-only parallel queries reproduced PostgreSQL `42P05` / prepared statement already exists. The same queries passed with the pooler settings enabled.
+
+Updated the ignored local DATABASE_URL with `pgbouncer=true&connection_limit=5` without changing credentials or DIRECT_URL. Added runtime normalization for recognized Supabase transaction-pooler endpoints so the application, seed and admin-create CLI share a compatible Prisma client. Other provider, direct, session and local connections remain unchanged. Failed admin API calls now log only route, HTTP status and request ID, never cookies or credentials.
+
+Verified against the actual configured Supabase database: admin session and analytics endpoints both returned HTTP 200, and an isolated browser session rendered the local dashboard successfully. The browser token existed only in memory and expired after two minutes; no account password or data was changed. All 75 tests passed, including 8 new pooler URL regression cases; typecheck, lint and production build passed. No migration is required for this fix.
+
+---
+
 # Phase 2 verification — 2 December 2026
 
 Implemented country-name pickers and discovery without converting existing ISO country columns. `FELLOWSHIP` is an additive enum migration, tested only on a separate temporary PostgreSQL database; it has not been applied to the connected Supabase database.

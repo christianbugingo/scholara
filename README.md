@@ -113,6 +113,10 @@ Filters: `q`, `nationality` (ISO alpha-2), `region`, `degreeLevel`, `hostCountry
 
 All browser mutations require an allowed Origin, including login/logout. CLI/API clients must set `Origin: <WEB_URL>` for admin writes. Job calls use only X-Cron-Secret and do not use cookies. Editors may publish; settings, moderation and permanent deletion require ADMIN. JWTs expire after 30 minutes; logout clears the current cookie, no server-side token revocation store exists yet. Account deletion immediately blocks sessions.
 
+## Supabase transaction pooler compatibility
+
+Prisma 6 connections through Supavisor on port 6543 must use `pgbouncer=true`; otherwise concurrent requests can fail with PostgreSQL `42P05` (prepared statement already exists), including the admin dashboard after login. The shared API Prisma client now recognizes Supabase transaction-pooler hosts and supplies that option plus a default `connection_limit=5`. Explicit connection limits are preserved. Direct/session/local/other-provider URLs and DIRECT_URL are unchanged. The seed and admin CLI use the same client. Keep these parameters in deployed DATABASE_URL values as shown in the environment example.
+
 ## Banner storage
 
 Create a **public** Supabase Storage bucket named `scholarship-banners`, restricted to 5 MB and JPEG/PNG/WebP. Set SUPABASE_URL and SUPABASE_SERVICE_KEY only on API; put SUPABASE_URL on web for the `next/image` allowlist. Keep anonymous uploads disabled. Server-only service key uploads re-encoded WebP with random names. Application tables have RLS enabled without anon/authenticated policies; use a trusted PostgreSQL connection with sufficient database privileges for Prisma. Supabase Auth and Data API are unused.

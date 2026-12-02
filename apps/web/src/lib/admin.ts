@@ -12,7 +12,16 @@ export async function adminApi<T>(path: string): Promise<T> {
     signal: AbortSignal.timeout(15000),
   });
   if (r.status === 401) redirect('/admin/login');
-  if (!r.ok) throw new Error('Admin service is unavailable');
+  if (!r.ok) {
+    console.error('Admin API request failed', {
+      path,
+      status: r.status,
+      requestId: r.headers.get('X-Request-Id'),
+    });
+    throw new Error(
+      `Admin service is unavailable (HTTP ${r.status}). Please try again.`,
+    );
+  }
   return r.json() as Promise<T>;
 }
 export async function requireSession() {

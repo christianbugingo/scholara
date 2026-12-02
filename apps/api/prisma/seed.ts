@@ -1,8 +1,7 @@
 import 'dotenv/config';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../src/db';
 import { scholarshipInputSchema } from '@scholara/shared';
 import { dedupeKey } from '../src/utils/dedupe';
-const prisma = new PrismaClient();
 async function main() {
   await prisma.siteSetting.upsert({
     where: { key: 'autoPublish' },
