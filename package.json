@@ -19,7 +19,8 @@
     "db:deploy": "pnpm --filter @scholara/api db:deploy",
     "db:seed": "pnpm --filter @scholara/api db:seed",
     "admin:create": "pnpm --filter @scholara/api admin:create",
-    "storage:verify": "pnpm --filter @scholara/api storage:verify"
+    "storage:verify": "pnpm --filter @scholara/api storage:verify",
+    "check:size": "node scripts/check-size.mjs"
   },
   "devDependencies": {
     "typescript": "~5.9.3",

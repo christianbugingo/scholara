@@ -5,3 +5,5 @@ dist
 apps/api/prisma/migrations
 **/next-env.d.ts
 **/.next-phase2/**
+**/.next-size/**
+artifacts/

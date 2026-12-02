@@ -1,3 +1,32 @@
+# Complete Phase 2 verification — 2 December 2026
+
+This section supersedes the earlier Phase 2 measurements and immediate-expiry behavior documented below.
+
+- All three committed Prisma migrations applied successfully to an isolated native PostgreSQL database, including the weighted English full-text function and GIN expression index. No Docker was used; no migration or seed was run against the connected Supabase database.
+- Vitest: **95 passed in 14 files**, including real Prisma/PostgreSQL tests for indexed text fields, weighted relevance, stable pagination, multi-value filters, exclusions, rolling/30-day windows and filtered facet counts. UTC date/grace boundaries, cache TTL/error handling and JSON-LD escaping/structure have unit coverage.
+- Playwright: **16 passed, no skips**, against the isolated production webpack build. Includes combined filtering/shareable URLs, African toggle, multi-value reloads, native GET search with JavaScript disabled, cost columns, sample noindex/sitemap exclusions, real empty-collection 404, recent closed 200, old expired 410, mobile overflow/keyboard collapse, country aliases, and real admin login/create/publish/edit/delete with checklist persistence.
+- Production shared/API/web builds, strict typecheck, ESLint and formatting passed. Existing user dev servers on ports 3000/4000 were not replaced. Temporary test servers used 3100/4100; temporary size-check servers used automatic loopback ports.
+- Inspected the 375px mobile homepage screenshot; no horizontal overflow. All test fixtures are labeled fictional and isSample=true. Sample event calls are suppressed and no official application button is shown.
+
+## Enforced cold mobile transfer budget
+
+`pnpm check:size` builds with webpack and checks a fresh browser context at 375×812 per page. It measures network transfer for HTML, first-load JavaScript and remaining resources, blocks event POSTs, writes ignored `artifacts/size-report.json`, and fails above **500,000 bytes** per page.
+
+| Page                               |     HTML | First-load JS |   Other |         Total |
+| ---------------------------------- | -------: | ------------: | ------: | ------------: |
+| Homepage                           | 28,367 B |     145,081 B | 4,595 B | **178,043 B** |
+| Sample detail with costs/checklist |  7,124 B |     145,938 B | 4,595 B | **157,657 B** |
+
+These measurements use fictional fixtures without a banner. Real image/content sizes can change transfer; rerun `CHECK_SIZE_DETAIL_SLUG=<published-slug> pnpm check:size` on representative content before launch. This is a transfer-budget check, not a claim about mobile CPU speed, real 3G latency or search-engine rich-result eligibility. JSON-LD uses properties from the [Schema.org EducationalOccupationalProgram definition](https://schema.org/EducationalOccupationalProgram) and BreadcrumbList, validated locally with Zod; no external rich-results submission was made.
+
+## Apply locally / Supabase
+
+Run `pnpm db:generate` and `pnpm db:deploy` before starting this version. The new `20261202020000_scholarship_full_text` migration adds only a function/index, needs no extension or data reset, and preserves records. Existing pending Fellowship migration is applied automatically too. No new production environment variables are required. Read README for optional local integration/browser/size-test variables.
+
+The earlier real Supabase banner read/upload/delete and dashboard checks remain recorded below. This pass verified discovery against disposable PostgreSQL; live production deployment, live-data full-text performance and representative banner-heavy transfer were not exercised. Phase 3/4 adapters/jobs remain unimplemented placeholders.
+
+---
+
 # Admin dashboard login fix — 2 December 2026
 
 The dashboard failed after authentication because the configured Supabase transaction-pooler DATABASE_URL (port 6543) omitted `pgbouncer=true`. Read-only parallel queries reproduced PostgreSQL `42P05` / prepared statement already exists. The same queries passed with the pooler settings enabled.
