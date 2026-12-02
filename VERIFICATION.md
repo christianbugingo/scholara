@@ -1,3 +1,59 @@
+# Phase 2 verification — 2 December 2026
+
+Implemented country-name pickers and discovery without converting existing ISO country columns. `FELLOWSHIP` is an additive enum migration, tested only on a separate temporary PostgreSQL database; it has not been applied to the connected Supabase database.
+
+## Final checks
+
+| Check                                     | Result                                                                                                                                          |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm typecheck`                          | Passed across shared, API and web                                                                                                               |
+| `pnpm lint`                               | Passed                                                                                                                                          |
+| `pnpm exec prettier --check .`            | Passed                                                                                                                                          |
+| `pnpm test`                               | 67 passed in 9 files                                                                                                                            |
+| `pnpm build`                              | Passed using production Node environment and webpack                                                                                            |
+| Playwright against final production build | 11 passed, no skips                                                                                                                             |
+| Both Prisma migrations                    | Applied successfully to isolated PostgreSQL; Fellowship filtering exercised against the new enum                                                |
+| Real Supabase Storage                     | Upload, public WebP read-back and deletion passed against the existing bucket                                                                   |
+| Real browser upload                       | File input → first-party proxy → authenticated API → existing bucket → editor URL → Next.js image optimization passed; temporary object removed |
+| Existing services                         | User web/API on ports 3000/4000 were left running; test services used 3100/4100 and a separate local database                                   |
+
+The browser suite verifies keyboard host-country selection, multi-country selections saving and displaying full names, all simultaneous discovery filters, African toggle preservation, readable and legacy country routes, degree landing constraints, canonical/OpenGraph/JSON-LD metadata, safe Markdown, financial transparency, checklist persistence, full draft/publish/edit/delete, invalid filter feedback, mobile overflow, true HTTP 410 for expired awards, and Fellowship/closing-soon filtering for Türkiye.
+
+Unit tests additionally cover all-country catalog round trips and unique slugs, aliases, readable API country input, URL serialization/pagination, country exclusions, no-IELTS filter grouping, anonymous event fields/sample exclusion, invalid/unverified/dead-link badge behavior, and Supabase Data API URL normalization.
+
+## Mobile network sample
+
+Cold browser contexts at 375 × 812, using navigation plus resource transfer sizes:
+
+| Page                             | Transferred bytes | Content width | Admin resources |
+| -------------------------------- | ----------------: | ------------: | --------------: |
+| Homepage                         |           167,720 |         375px |               0 |
+| Country + degree filtered search |           166,933 |         375px |               0 |
+| Scholarship detail               |           161,785 |         375px |               0 |
+
+All sampled pages were below the 500 KB target and had no horizontal scrolling. Search and detail screenshots were inspected. These measurements use labeled fake sample records without banners; production image/content sizes and real mobile networks will vary. Banners use responsive Next.js image optimization and WebP/AVIF.
+
+## Storage diagnosis and configuration
+
+The supplied `SUPABASE_URL` ended in `/rest/v1/`. Appending Storage routes to that Data API path returned HTTP 404. API configuration now normalizes this setting to its project origin. The non-secret image-host URL was added to the web app's ignored local environment; no service key was copied there.
+
+An initially proposed bucket-creation action was rejected by automatic approval review because it would provision persistent public storage. No bucket or policy was created or changed. Correcting the endpoint allowed the existing public bucket to pass verification, so no approval remains necessary. Each verification upload was deleted by its exact generated object key.
+
+## Apply this update
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter @scholara/shared build
+pnpm db:generate
+pnpm db:deploy
+```
+
+Restart web/API dev processes after migration and image-host configuration reload. There is no country data conversion and no reseed/reset requirement. The only new database command applies `20261202010000_fellowship`, which preserves POSTDOC and existing records.
+
+No hosting deployment, ingestion job, student authentication or email sending was performed. Automatic official-link checks remain Phase 3: Phase 2 badges depend on an actual recorded successful check, and a newer failed check suppresses the verified label. Country/degree facets exclude expired/unpublished records and retain other active criteria. Anonymous events contain no student identity; sample events are ignored.
+
+---
+
 # Phase 1 verification — 2 December 2026
 
 Story verified: an administrator signs in through the web proxy, saves a private scholarship draft through Express/Prisma, publishes it, sees the refreshed public detail, updates it and deletes it.

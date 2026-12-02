@@ -1,6 +1,6 @@
 # Scholara
 
-A scholarship publishing foundation for clear eligibility, transparent costs and direct official links. Phase 1 is implemented locally; no external services have been provisioned or deployed.
+A scholarship publishing foundation for clear eligibility, transparent costs and direct official links. Phase 1 and Phase 2 are implemented locally. Database country values remain ISO codes; all country controls, public labels and country URLs use real names. No hosting deployment was performed.
 
 ## Requirements
 
@@ -42,6 +42,46 @@ Open http://localhost:3000 and http://localhost:3000/admin/login. API health: ht
 
 `pnpm db:migrate --name descriptive_change` creates subsequent development migrations; `pnpm db:deploy` applies committed migrations without prompts. Seeding is idempotent and inserts ten **fictional** records (seven published demos, three drafts), all `isSample=true`, with example.com URLs. They have no apply button, are noindex and excluded from sitemap. Delete them before a public launch.
 
+## Phase 2 update
+
+- Searchable admin host-country combobox and multi-country pickers with keyboard navigation, country-name chips and overlap prevention. ISO codes remain internal; existing scholarship records need no country conversion.
+- Homepage and `/scholarships` share server-rendered, simultaneous country/degree/funding/English-proof/deadline/nationality/African-eligibility filters. URLs use readable values such as `hostCountry=united-kingdom&degreeLevel=masters`; pagination and the one-click African toggle preserve the other criteria. Facets are computed from the remaining criteria so switching countries gives meaningful counts.
+- Country and degree landing pages use readable slugs, metadata and canonical URLs. Legacy country-code path aliases redirect to full names. Filtered variants are noindex/follow; indexed sitemaps include active non-sample scholarships and their country/degree pages.
+- Detail pages render safe server-side Markdown, show verified badges only for successful link checks with no newer failure, compare covered and hidden costs, show full country eligibility, and save document checklists in localStorage. Unspecified documents are clearly labeled as preparation suggestions.
+- Expired detail URLs return HTTP 410 before page streaming; missing or unpublished items return HTTP 404. OpenGraph, Twitter metadata and escaped JSON-LD accompany scholarship details. Anonymous view/outbound events contain no student identity.
+- Fixed banner uploads when a Supabase Data API URL ending in `/rest/v1/` is pasted into configuration: API configuration normalizes to the project origin. The web image allowlist needs the same non-secret `SUPABASE_URL`; **never copy the service key to web configuration**. Real upload/read/delete and browser-to-Next-image checks passed against the already existing bucket.
+
+### Apply after pulling this update
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter @scholara/shared build
+pnpm db:generate
+pnpm db:deploy
+pnpm dev
+```
+
+The only new migration is `20261202010000_fellowship`, adding `FELLOWSHIP` to the existing PostgreSQL `DegreeLevel` enum. It preserves POSTDOC and all existing scholarship data. No country migration, data conversion or reseed is needed. Apply it before using the Fellowship filter or publishing Fellowship listings. Restart existing web/API dev processes to reload image configuration.
+
+To verify configured banner storage again:
+
+```sh
+pnpm storage:verify
+```
+
+This reads existing bucket metadata, uploads one tiny generated raster, verifies public WebP read-back and deletes only that new verification object. It creates no bucket or access policy and never prints credentials.
+
+For expired/Fellowship browser fixtures, use only a disposable localhost PostgreSQL database. With DATABASE_URL/DIRECT_URL pointing to that local database, run:
+
+```sh
+pnpm db:deploy
+pnpm db:seed
+ALLOW_TEST_FIXTURES=true pnpm --filter @scholara/api exec tsx scripts/seed-discovery-fixtures.ts
+E2E_DISCOVERY_FIXTURES=true pnpm test:e2e
+```
+
+The fixture script refuses remote database hosts. All inserted awards are explicitly fake and isSample=true. Supply synthetic E2E_ADMIN_EMAIL/E2E_ADMIN_PASSWORD for the admin browser test. Public discovery tests assume the sample seed is available; never run destructive publishing tests against production.
+
 ## Implemented
 
 - Full future-ready Prisma schema and initial PostgreSQL migration, indexes, private RLS tables, SQL checks and sample seed.
@@ -69,7 +109,7 @@ All routes below start with `/api/v1` except `/health`.
 | POST /admin/ai/magic-paste                                           | Authenticated 501 placeholder, Phase 3                  |
 | POST /jobs/ingest, /jobs/deadline-alerts, /jobs/verify-links         | X-Cron-Secret; locked placeholders                      |
 
-Filters: `q`, `nationality` (ISO alpha-2), `region`, `degreeLevel`, `hostCountry`, `fundingType`, `englishRequirement`, `openToAfricanStudents=true`, `deadlineWindow=closing-soon|next-3-months`, `sort=newest|deadline`, `page`, `limit` (max 100). Nationality uses the shared ISO country-to-region map for country and regional eligibility. Exclusions always take precedence. Admin list accepts `status`. API returns 410 for closed detail items; minimal web uses an unavailable 404 screen until Phase 2 adds the full 410 route behavior.
+Filters: `q`, `nationality` (ISO alpha-2), `region`, `degreeLevel`, `hostCountry`, `fundingType`, `englishRequirement`, `openToAfricanStudents=true`, `deadlineWindow=closing-soon|next-3-months`, `sort=newest|deadline`, `page`, `limit` (max 100). Nationality uses the shared ISO country-to-region map for country and regional eligibility. Exclusions always take precedence. Admin list accepts `status`. Both API and web return 410 for closed detail items; missing and unpublished items return 404.
 
 All browser mutations require an allowed Origin, including login/logout. CLI/API clients must set `Origin: <WEB_URL>` for admin writes. Job calls use only X-Cron-Secret and do not use cookies. Editors may publish; settings, moderation and permanent deletion require ADMIN. JWTs expire after 30 minutes; logout clears the current cookie, no server-side token revocation store exists yet. Account deletion immediately blocks sessions.
 
@@ -104,13 +144,13 @@ For the real publishing browser test, start API against a migrated database, cre
 
 ## Assumptions and boundaries
 
-- Phase 1 is the authorized scope. Gemini/Groq extraction, Resend delivery, automatic link checking, student accounts/resources and production deployment remain later work.
+- Phase 1 and Phase 2 are implemented. Gemini/Groq extraction, Resend delivery, automatic link checking, student accounts/resources and production deployment remain later work.
 - Unknown facts remain null/unspecified; manual admins enter authoritative data. Links remain unverified until a successful Phase 3 checker updates them.
 - Manual posting uses complete-object PUT. Deduplication normalizes provider/title and deadline year (`rolling` if absent); explicit intake year and fuzzy matching are Phase 3 work.
-- Markdown is stored correctly but safely rendered as plain text in the initial public detail; rich safe rendering and full SEO/410 behavior arrive in Phase 2.
-- Target page budget is <500 KB; no heavy UI/font/animation libraries are used. Final budget enforcement and broad mobile/a11y audits are Phase 2.
+- Markdown renders on the server with raw HTML skipped and inline images disallowed. API and web closed-detail URLs return HTTP 410.
+- Target page budget is <500 KB; server-rendered filters and Markdown add no public client libraries. Representative mobile pages are measured in VERIFICATION.md; broader device/network audits remain ongoing quality work.
 - Sample award descriptions and financial data are fictional, never real recommendations.
 
-## Next: Phase 2
+## Next: Phase 3
 
-Finish multi-criteria URL-synced filtering with complete geographic eligibility/facets, country/degree landing pages, polished scholarship detail/Markdown, anonymous event collection, accurate expired-item 410 responses and complete SEO/performance/accessibility verification. Review Phase 1 before starting those changes.
+AI Magic Paste, guarded source fetching, Gemini/Groq structured extraction, confidence checks, ingestion, fuzzy deduplication and scheduled link verification. Student accounts and email delivery remain Phase 4.
