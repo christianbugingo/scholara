@@ -37,31 +37,44 @@ const initialValues: Partial<ScholarshipInput> = {
   openToAfricanStudents: false,
   isSample: false,
 };
-type Props = { initial?: Scholarship };
-export function Editor({ initial }: Props) {
-  const defaults = { ...initialValues, ...initial };
+type Props = { initial?: Scholarship; draft?: Partial<ScholarshipInput> };
+export function Editor({ initial, draft }: Props) {
+  const defaults = {
+    ...initialValues,
+    ...(draft
+      ? {
+          providerType: undefined,
+          hostRegion: undefined,
+          fundingType: undefined,
+          degreeLevels: [],
+        }
+      : {}),
+    ...initial,
+    ...draft,
+  };
+  const start = { ...initial, ...draft };
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [banner, setBanner] = useState(initial?.bannerImageUrl ?? '');
+  const [banner, setBanner] = useState(start.bannerImageUrl ?? '');
   const [uploading, setUploading] = useState(false);
-  const [hostCountry, setHostCountry] = useState(initial?.hostCountry ?? '');
+  const [hostCountry, setHostCountry] = useState(start.hostCountry ?? '');
   const [eligibleCountries, setEligibleCountries] = useState(
-    initial?.eligibleCountries ?? [],
+    start.eligibleCountries ?? [],
   );
   const [excludedCountries, setExcludedCountries] = useState(
-    initial?.excludedCountries ?? [],
+    start.excludedCountries ?? [],
   );
   const [coveredItems, setCoveredItems] = useState<
     ScholarshipInput['coveredItems']
-  >(initial?.coveredItems ?? []);
+  >(start.coveredItems ?? []);
   const [outOfPocketItems, setOutOfPocketItems] = useState<
     ScholarshipInput['outOfPocketItems']
-  >(initial?.outOfPocketItems ?? []);
+  >(start.outOfPocketItems ?? []);
   const [requiredDocuments, setRequiredDocuments] = useState<
     ScholarshipInput['requiredDocuments']
-  >(initial?.requiredDocuments ?? []);
+  >(start.requiredDocuments ?? []);
   function text(
     name: keyof ScholarshipInput,
     label: string,
@@ -95,15 +108,19 @@ export function Editor({ initial }: Props) {
         {label}
         <select
           name={name}
+          required={!multiple || name === 'degreeLevels'}
           multiple={multiple}
           defaultValue={
             multiple
               ? Array.isArray(value)
                 ? (value as string[])
                 : []
-              : String(value ?? values[0])
+              : String(value ?? (draft ? '' : values[0]))
           }
         >
+          {!multiple && (
+            <option value="">Not specified — choose after review</option>
+          )}
           {values.map((v) => (
             <option key={v} value={v}>
               {v.replaceAll('_', ' ')}
@@ -176,6 +193,7 @@ export function Editor({ initial }: Props) {
         'maxAge',
         'minWorkExperienceYears',
         'aiConfidence',
+        'intakeYear',
       ])
         raw[k] = f.get(k) === '' ? null : Number(f.get(k));
       for (const k of ['isRolling', 'openToAfricanStudents', 'isSample'])
@@ -257,7 +275,7 @@ export function Editor({ initial }: Props) {
             name="summary"
             required
             maxLength={600}
-            defaultValue={initial?.summary}
+            defaultValue={start.summary}
           />
         </label>
         <label>
@@ -266,7 +284,7 @@ export function Editor({ initial }: Props) {
             name="description"
             required
             style={{ minHeight: 240 }}
-            defaultValue={initial?.description}
+            defaultValue={start.description}
           />
         </label>
       </fieldset>
@@ -353,7 +371,7 @@ export function Editor({ initial }: Props) {
           <input
             type="date"
             name="deadline"
-            defaultValue={initial?.deadline?.slice(0, 10) ?? ''}
+            defaultValue={start.deadline?.slice(0, 10) ?? ''}
           />
         </label>
         {check('isRolling', 'Rolling applications (leave deadline empty)')}
@@ -417,6 +435,7 @@ export function Editor({ initial }: Props) {
             'AI_PIPELINE',
           ])}
           {text('sourceUrl', 'Source URL', 'url')}
+          {text('intakeYear', 'Intake year (blank if unknown)', 'number')}
           {text(
             'aiConfidence',
             'AI confidence (0–1; blank for manual)',
@@ -431,7 +450,7 @@ export function Editor({ initial }: Props) {
         </div>
         <p className="muted">
           Link verification and publish timestamps are managed by the server. AI
-          tools are planned for Phase 3.
+          drafts require review before publishing.
         </p>
       </fieldset>
       {message && (

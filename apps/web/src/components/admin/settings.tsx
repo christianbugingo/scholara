@@ -39,8 +39,9 @@ export function Settings({ initial }: { initial: boolean }) {
         </span>
       </label>
       <p className="muted">
-        Default: off. Phase 3 AI items will wait in the moderation queue unless
-        this is enabled. Magic Paste always requires human review.
+        Default: off. AI items wait in the moderation queue unless this is
+        enabled and their official link passes verification. Magic Paste always
+        requires human review.
       </p>
       <button disabled={busy}>Save settings</button>
       <p role="status">{message}</p>

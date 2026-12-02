@@ -19,6 +19,9 @@ export default async function Workspace({
             ['/admin', 'Overview'],
             ['/admin/scholarships', 'Scholarships'],
             ['/admin/moderation', 'Moderation'],
+            ...(admin.role === 'ADMIN'
+              ? [['/admin/ingestion', 'Ingestion']]
+              : []),
             ['/admin/settings', 'Settings'],
             ['/admin/analytics', 'Analytics'],
             ['/', 'View site ↗'],
