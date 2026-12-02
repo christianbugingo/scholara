@@ -1,23 +1,13 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import multer from 'multer';
-import { jobNameSchema } from '@scholara/shared';
+import { job } from '../controllers/jobs';
+import * as ingestion from '../controllers/ingestion';
 import * as auth from '../controllers/auth';
 import { event } from '../controllers/events';
 import * as scholarships from '../controllers/scholarships';
 import { requireAdmin, requireOwner } from '../middleware/auth';
 import * as publishing from '../controllers/publishing';
-import { AppError } from '../errors';
-import { config } from '../config';
-import { timingSafeEqual } from 'node:crypto';
-import { withJobLock } from '../services/job-lock';
-export function equalSecret(a: unknown, b: string) {
-  return (
-    typeof a === 'string' &&
-    Buffer.byteLength(a) === Buffer.byteLength(b) &&
-    timingSafeEqual(Buffer.from(a), Buffer.from(b))
-  );
-}
 export const router = Router();
 const loginLimit = rateLimit({
   windowMs: 15 * 60000,
@@ -76,18 +66,11 @@ admin.post('/moderation/:id/:action', requireOwner, publishing.moderate);
 admin.get('/settings', publishing.settings);
 admin.put('/settings', requireOwner, publishing.saveSettings);
 admin.get('/analytics', publishing.analytics);
-admin.post('/ai/magic-paste', aiLimit, (_req, _res) => {
-  throw new AppError(501, 'AI Magic Paste is planned for Phase 3');
-});
+admin.post('/ai/magic-paste', aiLimit, ingestion.magic);
+admin.get('/ingestion/sources', requireOwner, ingestion.sources);
+admin.post('/ingestion/sources', requireOwner, ingestion.create);
+admin.put('/ingestion/sources/:id', requireOwner, ingestion.update);
+admin.delete('/ingestion/sources/:id', requireOwner, ingestion.remove);
+admin.get('/ingestion/runs', requireOwner, ingestion.runs);
 router.use('/admin', admin);
-router.post('/jobs/:job', async (req, res) => {
-  if (!equalSecret(req.header('X-Cron-Secret'), config.CRON_SECRET))
-    throw new AppError(401, 'Invalid job secret');
-  const job = jobNameSchema.parse(req.params.job);
-  const result = await withJobLock(job, async () => ({
-    job,
-    status: 'not_implemented',
-    phase: job === 'deadline-alerts' ? 4 : 3,
-  }));
-  res.status(501).json(result);
-});
+router.post('/jobs/:job', job);

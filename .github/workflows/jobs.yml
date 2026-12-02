@@ -1,9 +1,8 @@
-name: Scheduled API jobs (Phase 3/4 skeleton)
+name: Scheduled scholarship ingestion and link verification
 on:
   workflow_dispatch:
-  # Enable only after the corresponding job implementations land:
-  # schedule:
-  #   - cron: '17 */6 * * *'
+  schedule:
+    - cron: '17 */6 * * *'
 permissions: {}
 concurrency:
   group: scholara-scheduled-jobs
@@ -12,18 +11,18 @@ jobs:
   run:
     if: vars.SCHOLARA_JOBS_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 12
     steps:
       - name: Wake API
         env:
           API_URL: ${{ vars.SCHOLARA_API_URL }}
-        run: curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 10 --max-time 90 "$API_URL/health"
-      - name: Run jobs
+        run: curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 10 --max-time 30 "$API_URL/health"
+      - name: Run Phase 3 jobs
         env:
           API_URL: ${{ vars.SCHOLARA_API_URL }}
           CRON_SECRET: ${{ secrets.SCHOLARA_CRON_SECRET }}
         run: |
           set -euo pipefail
-          for job in ingest deadline-alerts verify-links; do
-            curl --fail --silent --show-error --max-time 180 -X POST -H "X-Cron-Secret: $CRON_SECRET" "$API_URL/api/v1/jobs/$job"
+          for job in ingest verify-links; do
+            curl --fail --silent --show-error --max-time 150 -X POST -H "X-Cron-Secret: $CRON_SECRET" "$API_URL/api/v1/jobs/$job"
           done

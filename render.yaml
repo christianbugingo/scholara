@@ -32,3 +32,19 @@ services:
         sync: false
       - key: SUPABASE_STORAGE_BUCKET
         value: scholarship-banners
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: AI_MIN_CONFIDENCE
+        value: '0.85'
+      - key: INGESTION_MAX_ITEMS
+        value: '3'
+      - key: CRAWLER_USER_AGENT
+        value: ScholaraBot/1.0

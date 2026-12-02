@@ -130,3 +130,52 @@ describe('security and health', () => {
     expect(r.status).toBe(400);
   });
 });
+
+describe('Phase 3 access boundaries', () => {
+  it('protects Magic Paste and source management with admin sessions', async () => {
+    expect(
+      (
+        await request(app)
+          .post('/api/v1/admin/ai/magic-paste')
+          .set('Origin', origin)
+          .send({ url: 'https://example.com' })
+      ).status,
+    ).toBe(401);
+    expect(
+      (await request(app).get('/api/v1/admin/ingestion/sources')).status,
+    ).toBe(401);
+  });
+  it('keeps source management restricted to ADMIN and checks Origin', async () => {
+    vi.mocked(adminRepository.byId).mockResolvedValue({
+      id: 'editor',
+      email: 'editor@example.invalid',
+      role: 'EDITOR',
+      passwordHash: 'unused',
+      lastLoginAt: null,
+      createdAt: new Date(),
+    });
+    expect(
+      (
+        await request(app)
+          .get('/api/v1/admin/ingestion/sources')
+          .set('Cookie', `scholara_admin=${signAdmin('editor')}`)
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request(app)
+          .post('/api/v1/admin/ai/magic-paste')
+          .send({ url: 'https://example.com' })
+      ).status,
+    ).toBe(403);
+  });
+  it('leaves deadline emails as a Phase 4 placeholder', async () => {
+    expect(
+      (
+        await request(app)
+          .post('/api/v1/jobs/deadline-alerts')
+          .set('X-Cron-Secret', config.CRON_SECRET)
+      ).status,
+    ).toBe(501);
+  });
+});
