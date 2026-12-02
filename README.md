@@ -1,6 +1,6 @@
 # Scholara
 
-A scholarship publishing foundation for clear eligibility, transparent costs and direct official links. Phase 1 and Phase 2 are implemented locally. Database country values remain ISO codes; all country controls, public labels and country URLs use real names. No hosting deployment was performed.
+A scholarship publishing foundation for clear eligibility, transparent costs and direct official links. Phases 1–3 are implemented locally. Database country values remain ISO codes; all country controls, public labels and country URLs use real names. No hosting deployment was performed.
 
 ## Requirements
 
@@ -43,6 +43,43 @@ pnpm dev
 Open http://localhost:3000 and http://localhost:3000/admin/login. API health: http://localhost:4000/health. The CLI prompts for email, refuses duplicate accounts and never creates default credentials. Development cookies omit Secure on HTTP localhost; production cookies always use Secure, HttpOnly, SameSite=Lax.
 
 `pnpm db:migrate --name descriptive_change` creates subsequent development migrations; `pnpm db:deploy` applies committed migrations without prompts. Seeding is idempotent and inserts ten **fictional** records (seven published demos, three drafts), all `isSample=true`, with example.com URLs. They have no apply button, are noindex and excluded from sitemap. Delete them before a public launch.
+
+## Phase 3: AI-assisted publishing and ingestion
+
+Apply the additive `20261202030000_ai_intake` migration with `pnpm db:deploy`, then restart the API and web. It adds nullable Scholarship.intakeYear (with a year-range constraint), an ingestion-source scheduling index and a disabled default for new sources. Existing records, statuses and source settings are preserved. No reset, reseed, Docker or Supabase Auth is required. All application data still goes through Prisma.
+
+### Configure and use
+
+1. Set **GEMINI_API_KEY** on the API; optionally set **GROQ_API_KEY** for fallback. `LLM_PROVIDER=gemini` is the default, with Groq used if a Gemini request or structured response fails. `LLM_PROVIDER=groq` selects Groq directly. Keys never reach the browser or logs. Neither key is required to use manual publishing.
+2. Defaults: `GEMINI_MODEL=gemini-3.5-flash-lite`, `GROQ_MODEL=openai/gpt-oss-20b`, `AI_MIN_CONFIDENCE=0.85`, `INGESTION_MAX_ITEMS=3`, `CRAWLER_USER_AGENT=ScholaraBot/1.0`. Optionally append your actual public contact/About URL to the user agent. Model names are configurable because provider availability and free-tier quotas change. Defaults were checked against [Google’s Flash-Lite documentation](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite) and [Groq structured-output documentation](https://console.groq.com/docs/structured-outputs). No paid gateway or provider SDK is required.
+3. Open **Admin → Scholarships → New scholarship → AI Magic Paste**. Provide a page URL, or paste text with its original source URL. “Extract and replace editor” replaces unsaved fields with an **unsaved DRAFT**. Review missing fields and warnings, correct the draft, then explicitly Save draft or Publish. This tool never saves or publishes by itself and ignores autoPublish. Unknown required classifications remain blank instead of selecting a guessed country/funding/degree.
+4. **Admin → Ingestion** (ADMIN role) manages RSS/Atom feeds and targeted scholarship pages/listings, enabled flags and the latest 30 run histories. New sources are disabled until explicitly enabled. Configure specific scholarship pages or same-origin listings whose links contain scholarship/fellowship/funding/award terms; the scraper falls back to the configured page itself when no candidate links exist. This is HTML extraction, not headless browsing, PDF parsing or site-wide crawling.
+5. Keep **Settings → Automatically publish AI pipeline items** off for moderation. When explicitly enabled, only complete, sufficiently confident items with an available official link can publish automatically. Failed link checks keep an item PENDING_REVIEW. Magic Paste always requires manual publishing.
+
+### Extraction, crawl and duplicate behavior
+
+Both providers request JSON Schema output, validate every response with shared Zod, reject incomplete/malformed responses and use null for absent facts. Provider requests time out after 20 seconds; Magic Paste has a 55-second overall budget. Source content is untrusted data, never instructions. Numeric facts, amounts/currencies, full dates, explicit intake years and official URLs require source excerpts; unsupported values are removed with review warnings. Copied passages (18 consecutive normalized words) and unsupported numeric claims in prose are removed. Low-confidence results are rejected. Ingestion rejects expired applications, missing mandatory facts or evidence warnings rather than inserting fabricated defaults; rejected items are summarized in run history for manual follow-up. These checks reduce hallucination risk, but are not a substitute for editorial verification.
+
+URL fetches allow public HTTP(S) on standard ports only, reject credentials/private/reserved/link-local IPs, validate all DNS results and pin the validated address for the actual connection while preserving TLS hostname checks. Every redirect is checked again; HTTPS downgrade is rejected. Ingestion checks robots.txt before each redirected destination is requested, respects crawl delays (minimum one second), identifies its user agent, limits page bodies to 2 MB and robots files to 128 KB, and caches pages for five minutes (bounded to 16) and robots policies for ten minutes (bounded to 100). Unavailable/denied robots policies fail closed; missing policies (404/410) allow crawling. Source text sent to providers is capped at 60,000 characters.
+
+Each job inspects up to five oldest-run enabled sources and up to 50 candidates per source, with a configurable global extraction budget (default three). Already-known URLs do not consume that extraction budget. Recently failed candidate fingerprints receive a 24-hour retry cooldown using run-history JSON, so bad feed entries do not starve later candidates. Fetched means inspected candidates; errors record codes/item indexes and hashes, not source content, credentials or raw exception messages.
+
+Deduplication uses canonical source URLs (tracking parameters/fragments removed), a unique provider/title/year hash and conservative fuzzy provider/title matching among up to 500 recent same-country candidates. Explicit intakeYear takes precedence; existing deadline-year/rolling fallback behavior is retained when absent. Unknown intake years remain null in stored scholarship data. Different known cycles are kept separate. Source URL uniqueness means one extracted scholarship per dedicated source page. Pipeline URLs append a stable short hash to avoid collisions between unrelated awards sharing a title. Unique-index races count as duplicates.
+
+### Schedule and link verification
+
+`.github/workflows/jobs.yml` runs every six hours and supports manual workflow dispatch, **gated by `SCHOLARA_JOBS_ENABLED=true`**. Set repository variable `SCHOLARA_API_URL` and Actions secret `SCHOLARA_CRON_SECRET` to match API CRON_SECRET. The workflow wakes `/health`, then calls only `/jobs/ingest` and `/jobs/verify-links`; it never invokes Phase 4 emails. No in-process cron exists.
+
+Both jobs require `X-Cron-Secret`, acquire separate token-owned database leases (409 on overlap), enforce a 120-second work budget and release their lease in finally. The 15-minute lease outlasts the bounded network work; a process crash leaves a lease until expiry. HTTP 200 includes counts and budgetExceeded; source/item failures are represented in those counts and run history. Configure an AI key before enabling ingestion sources. To run a job locally with CRON_SECRET already exported securely:
+
+```sh
+curl --fail -X POST -H "X-Cron-Secret: $CRON_SECRET" http://localhost:4000/api/v1/jobs/ingest
+curl --fail -X POST -H "X-Cron-Secret: $CRON_SECRET" http://localhost:4000/api/v1/jobs/verify-links
+```
+
+Link verification processes up to 20 published non-sample items last checked more than seven days ago. It tries HEAD, then GET for 403/405/501, and records a verification timestamp only for a final 2xx response. A failed check records linkCheckFailedAt so the public badge reports the failure. Updates match both id and the unchanged official URL, preventing a stale check from verifying an edited link. Publication and link updates invalidate API facets and Next cache tags.
+
+Additional ADMIN API routes: GET/POST `/admin/ingestion/sources`, PUT/DELETE `/admin/ingestion/sources/:id`, GET `/admin/ingestion/runs`. Magic Paste is POST `/admin/ai/magic-paste`, accepting `{url}` or `{text,sourceUrl}`. Admin cookies, trusted Origin checks, role checks and the existing stricter AI rate limit apply. Job endpoints use only the cron secret.
 
 ## Phase 2 update
 
@@ -94,7 +131,7 @@ The fixture script refuses remote database hosts. All inserted awards are explic
 - Scholarship CRUD, pending moderation / bulk approval, settings, analytics summaries and banner upload via `ImageStorage`. Prisma alone accesses application data; Storage uses server-side REST upload.
 - Next admin session checks in proxy and server layout, login/dashboard/list/full editor/draft/publish/delete, moderation/settings/analytics. Costs and documents use labeled add/remove form rows; blank amounts remain unknown. Multi-select degrees/regions, comma-separated tags and searchable country-name pickers keep dependencies small.
 - Lightweight server-rendered public list and detail, query/degree/African toggle, transparent costs, eligibility snapshot, local checklist, metadata, canonical URLs, sitemap/robots/JSON-LD, shared-secret on-demand revalidation. A failed revalidation does not lose a successful save; 60-second ISR is the fallback.
-- AI/email interfaces and protected job/AI endpoint placeholders. **Unimplemented jobs return 501**, never pretend to ingest or send mail. GitHub schedule is commented out and gated until Phase 3/4.
+- Gemini/Groq structured extraction, unsaved Magic Paste drafts, RSS/targeted HTML ingestion, source/run administration, deduplication and periodic link verification. Email remains an interface only; `/jobs/deadline-alerts` returns 501 until Phase 4.
 
 ## API
 
@@ -111,8 +148,8 @@ All routes below start with `/api/v1` except `/health`.
 | POST /admin/moderation/bulk-approve                                  | `{ "ids": ["cuid"] }`                                   |
 | GET/PUT /admin/settings                                              | `{ "autoPublish": false }` (ADMIN writes only)          |
 | GET /admin/analytics                                                 | Status counts and anonymous event totals, last 30 days  |
-| POST /admin/ai/magic-paste                                           | Authenticated 501 placeholder, Phase 3                  |
-| POST /jobs/ingest, /jobs/deadline-alerts, /jobs/verify-links         | X-Cron-Secret; locked placeholders                      |
+| POST /admin/ai/magic-paste                                           | Validated extraction into unsaved review fields         |
+| POST /jobs/ingest, /jobs/deadline-alerts, /jobs/verify-links         | Secret-protected leased jobs; emails remain 501         |
 
 Discovery inputs (validated in shared Zod):
 
@@ -162,17 +199,17 @@ Optional test-only environment variables: `TEST_DATABASE_URL` enables the real P
 
 **Vercel:** import repository, select Next.js and Root Directory `apps/web`, enable access to workspace files outside Root Directory, use install `pnpm install --frozen-lockfile`, build `pnpm --filter @scholara/shared build && pnpm --filter @scholara/web build`, output `.next`. Configure API_URL as the Render origin, WEB_URL as the canonical HTTPS web origin, ADMIN_JWT_SECRET / REVALIDATE_SECRET matching the API, and SUPABASE_URL for images. Restrict preview origins; never wildcard credentialed CORS. No secrets have a NEXT_PUBLIC_ prefix. Prefer Vercel for App Router; Cloudflare needs an appropriate Next.js server adapter rather than a static Pages export.
 
-**Cron:** after real Phase 3/4 jobs are implemented, uncomment schedule, set SCHOLARA_JOBS_ENABLED=true and SCHOLARA_API_URL repository variables plus SCHOLARA_CRON_SECRET Actions secret. Health wake-up retries tolerate sleeping hosts. DB locks prevent overlaps; future long jobs must renew leases. No active cron is shipped.
+**Cron:** the six-hour Phase 3 schedule is present but gated off until SCHOLARA_JOBS_ENABLED=true. Set SCHOLARA_API_URL and SCHOLARA_CRON_SECRET as above. Deadline emails remain excluded until Phase 4.
 
 ## Assumptions and boundaries
 
-- Phase 1 and Phase 2 are implemented. Gemini/Groq extraction, Resend delivery, automatic link checking, student accounts/resources and production deployment remain later work.
+- Phases 1–3 are implemented. Resend delivery, student accounts/bookmarks/resources and production deployment remain later work. Live provider quota/model access depends on configured API keys.
 - Unknown facts remain null/unspecified; manual admins enter authoritative data. Links remain unverified until a successful Phase 3 checker updates them.
-- Manual posting uses complete-object PUT. Deduplication normalizes provider/title and deadline year (`rolling` if absent); explicit intake year and fuzzy matching are Phase 3 work.
+- Manual posting uses complete-object PUT. Deduplication prefers explicit intake year, with deadline-year/rolling fallback; pipeline fuzzy matching is conservative and bounded.
 - Markdown renders on the server with raw HTML skipped and inline images disallowed. Closed details retain a 30-day reference period before HTTP 410.
 - The enforced page budget is 500,000 bytes per measured page; server-rendered filters and Markdown add no public client libraries. Representative mobile pages are measured in VERIFICATION.md; broader device/network audits remain ongoing quality work.
 - Sample award descriptions and financial data are fictional, never real recommendations.
 
-## Next: Phase 3
+## Next: Phase 4
 
-AI Magic Paste, guarded source fetching, Gemini/Groq structured extraction, confidence checks, ingestion, fuzzy deduplication and scheduled link verification. Student accounts and email delivery remain Phase 4.
+Student accounts, bookmarks and checklist sync, idempotent deadline emails, resource hub and approved sharing hooks. These features are not implemented in Phase 3.

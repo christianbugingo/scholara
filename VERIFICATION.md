@@ -1,3 +1,18 @@
+# Phase 3 verification — 2 December 2026
+
+- **156 Vitest tests passed in 21 files**, including real Prisma/PostgreSQL tests. Coverage includes nullable/strict extraction schemas, provider JSON/fallback behavior, source evidence removal, copied/unsupported numeric prose, low confidence, expired applications, unsafe URL/address rejection, DNS pinning/redirect checks, robots rules/caching, RSS parsing, retry cooldown, exact/fuzzy intake-cycle dedupe, pending/auto-publish decisions, HEAD/GET checks, token-owned lock overlap/release and retained run history.
+- **18 Playwright tests passed, no skips**, against the isolated production webpack web build and local API. Includes all Phase 2 flows plus mocked Magic Paste autofill (unknown funding/GPA remain blank; no scholarship is saved) and real disabled-source create/edit/delete. Public sample notices, noindex, costs, checklist persistence and admin publishing still pass.
+- Lint, strict typecheck, production builds, formatting and `pnpm check:size` passed. The final cold-mobile report measured homepage HTML **28,370 B**, first-load JS **145,081 B**, other resources **4,595 B**, total **178,046 B**; sample detail HTML **7,123 B**, JS **145,938 B**, other **4,595 B**, total **157,656 B**. Both pass the 500,000-byte budget. Fixtures have no banner; remeasure representative images before launch.
+- Migration `20261202030000_ai_intake` applied successfully to isolated native PostgreSQL: nullable intakeYear with range check, ingestion scheduling index and disabled default for new sources. It does not convert/reseed scholarships or alter existing source enablement. The connected Supabase database was not migrated.
+- Both real secret-protected job endpoints returned HTTP 200 against the isolated database with empty enabled-source/non-sample queues; no source was silently enabled. Job service tests separately exercise extraction, moderation, auto-publish, failures and link updates with controlled network/provider fixtures.
+- A real guarded HTTPS HEAD probe to example.com returned HTTP 200, confirming the pinned-address transport works beyond mocks. Private/reserved-address and robots behavior were verified using controlled tests, not probes against private networks.
+- **Live Gemini/Groq generation was not exercised**: neither key is configured in the local API environment. Direct provider HTTP contracts were checked against official Google/Groq documentation and tested with deterministic responses. Production model access, quotas, source-specific markup and a deployed GitHub cron run remain environment-dependent checks. No credentials, real sources or production data were changed; Phase 4 emails/accounts/resources remain unimplemented.
+- Dependencies added only to API: cheerio (HTML cleaning/target links), rss-parser (RSS/Atom), robots-parser (crawl rules), ipaddr.js (address classification), zod-to-json-schema (shared contract conversion). No public UI dependency was added. Web scripts remain webpack; Dockerfile was untouched.
+
+Run `pnpm install --frozen-lockfile`, `pnpm db:generate`, `pnpm db:deploy`, configure API-only GEMINI_API_KEY (optional GROQ_API_KEY), and `pnpm dev`. Add/review sources under `/admin/ingestion`; scheduled execution stays gated until repository variables/secrets are configured. See README for bounds, configuration and failure behavior.
+
+---
+
 # Complete Phase 2 verification — 2 December 2026
 
 This section supersedes the earlier Phase 2 measurements and immediate-expiry behavior documented below.
