@@ -18,3 +18,38 @@ export const countryRegionMap = new Map<string, CountryRegion>(
   ),
 );
 export const countryCodes = [...countryRegionMap.keys()].sort();
+
+const names = new Intl.DisplayNames(['en'], { type: 'region' });
+export function countryName(code: string) {
+  return code === 'TR' ? 'Türkiye' : (names.of(code) ?? code);
+}
+export function readableSlug(value: string) {
+  return value
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+export const countries = countryCodes
+  .map((code) => ({
+    code,
+    name: countryName(code),
+    slug: readableSlug(countryName(code)),
+  }))
+  .sort((a, b) => a.name.localeCompare(b.name, 'en'));
+export function findCountry(value: string) {
+  const key = readableSlug(value);
+  return countries.find(
+    (c) =>
+      c.code.toLowerCase() === value.toLowerCase() ||
+      c.slug === key ||
+      readableSlug(c.name) === key ||
+      (c.code === 'TR' && key === 'turkey') ||
+      (c.code === 'US' && ['usa', 'united-states-of-america'].includes(key)) ||
+      (c.code === 'GB' && ['uk', 'great-britain'].includes(key)),
+  );
+}
+export function countrySlug(code: string) {
+  return countries.find((c) => c.code === code)?.slug ?? readableSlug(code);
+}

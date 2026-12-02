@@ -4,3 +4,4 @@ node_modules
 dist
 apps/api/prisma/migrations
 **/next-env.d.ts
+**/.next-phase2/**

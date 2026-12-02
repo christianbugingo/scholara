@@ -26,7 +26,12 @@ export function buildWhere(
   if (f.degreeLevel) AND.push({ degreeLevels: { has: f.degreeLevel } });
   if (f.fundingType) AND.push({ fundingType: f.fundingType });
   if (f.englishRequirement)
-    AND.push({ englishRequirement: f.englishRequirement });
+    AND.push({
+      englishRequirement:
+        f.englishRequirement === 'NOT_REQUIRED'
+          ? { in: ['WAIVED', 'ALTERNATIVE_ACCEPTED'] }
+          : f.englishRequirement,
+    });
   if (f.openToAfricanStudents)
     AND.push({ openToAfricanStudents: f.openToAfricanStudents === 'true' });
   if (f.region)
@@ -49,10 +54,10 @@ export function buildWhere(
       ],
     });
   }
-  if (f.deadlineWindow)
+  if (f.deadlineWindow && f.deadlineWindow !== 'open')
     AND.push({
       deadline: {
-        gte: new Date(),
+        gte: new Date(new Date().toISOString().slice(0, 10)),
         lte: new Date(
           Date.now() +
             (f.deadlineWindow === 'closing-soon' ? 14 : 90) * 86400000,

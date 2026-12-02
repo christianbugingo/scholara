@@ -31,6 +31,7 @@ enum DegreeLevel {
   MASTER
   PHD
   POSTDOC
+  FELLOWSHIP
   INTERNSHIP
 }
 

@@ -13,7 +13,11 @@ const schema = z.object({
   WEB_URL: z.string().url().default('http://localhost:3000'),
   CORS_ORIGINS: z.string().optional(),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
-  SUPABASE_URL: z.string().url().optional(),
+  SUPABASE_URL: z
+    .string()
+    .url()
+    .transform((value) => new URL(value).origin)
+    .optional(),
   SUPABASE_SERVICE_KEY: z.string().optional(),
   SUPABASE_STORAGE_BUCKET: z.string().default('scholarship-banners'),
   LLM_PROVIDER: z.enum(['gemini', 'groq']).default('gemini'),

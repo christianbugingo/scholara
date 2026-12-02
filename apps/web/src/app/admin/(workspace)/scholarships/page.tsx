@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { countryName } from '@scholara/shared';
 import { adminApi } from '@/lib/admin';
 import type { ScholarshipPage } from '@scholara/shared';
 export default async function Scholarships({
@@ -50,7 +51,7 @@ export default async function Scholarships({
                   {s.isSample && <p className="badge sample">FAKE SAMPLE</p>}
                 </td>
                 <td>{s.status}</td>
-                <td>{s.hostCountry}</td>
+                <td>{countryName(s.hostCountry)}</td>
                 <td>{new Date(s.updatedAt).toLocaleDateString('en-GB')}</td>
               </tr>
             ))}

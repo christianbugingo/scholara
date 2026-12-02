@@ -6,7 +6,7 @@ export default ts.config(
   {
     ignores: [
       '**/dist/**',
-      '**/.next/**',
+      '**/.next*/**',
       '**/node_modules/**',
       '**/next-env.d.ts',
     ],

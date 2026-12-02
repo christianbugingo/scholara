@@ -18,7 +18,8 @@
     "db:migrate": "pnpm --filter @scholara/api db:migrate",
     "db:deploy": "pnpm --filter @scholara/api db:deploy",
     "db:seed": "pnpm --filter @scholara/api db:seed",
-    "admin:create": "pnpm --filter @scholara/api admin:create"
+    "admin:create": "pnpm --filter @scholara/api admin:create",
+    "storage:verify": "pnpm --filter @scholara/api storage:verify"
   },
   "devDependencies": {
     "typescript": "~5.9.3",

@@ -1,11 +1,12 @@
 import { z } from 'zod';
-import { countryRegionMap } from './geography';
-export { countryCodes, countryRegionMap } from './geography';
+import { countryRegionMap, findCountry } from './geography';
+export * from './geography';
 export const degreeLevels = [
   'BACHELOR',
   'MASTER',
   'PHD',
   'POSTDOC',
+  'FELLOWSHIP',
   'INTERNSHIP',
 ] as const;
 export const statuses = [
@@ -190,7 +191,12 @@ export const filterSchema = z
     limit: z.coerce.number().int().min(1).max(100).default(20),
     q: z.string().max(200).optional(),
     status: z.enum(statuses).optional(),
-    nationality: isoCountry.optional(),
+    nationality: z
+      .preprocess(
+        (v) => (typeof v === 'string' ? (findCountry(v)?.code ?? v) : v),
+        isoCountry,
+      )
+      .optional(),
     region: z
       .enum([
         'AFRICA',
@@ -203,11 +209,23 @@ export const filterSchema = z
       ])
       .optional(),
     degreeLevel: z.enum(degreeLevels).optional(),
-    hostCountry: isoCountry.optional(),
+    hostCountry: z
+      .preprocess(
+        (v) => (typeof v === 'string' ? (findCountry(v)?.code ?? v) : v),
+        isoCountry,
+      )
+      .optional(),
     fundingType: scholarshipFields.shape.fundingType.optional(),
-    englishRequirement: scholarshipFields.shape.englishRequirement.optional(),
+    englishRequirement: z
+      .union([
+        scholarshipFields.shape.englishRequirement,
+        z.literal('NOT_REQUIRED'),
+      ])
+      .optional(),
     openToAfricanStudents: z.enum(['true', 'false']).optional(),
-    deadlineWindow: z.enum(['closing-soon', 'next-3-months']).optional(),
+    deadlineWindow: z
+      .enum(['closing-soon', 'next-3-months', 'open'])
+      .optional(),
     sort: z.enum(['newest', 'deadline']).default('newest'),
   })
   .strict();
@@ -221,6 +239,7 @@ export type Scholarship = ScholarshipInput & {
   id: string;
   dedupeKey: string;
   linkVerifiedAt: string | null;
+  linkCheckFailedAt?: string | null;
   publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -241,3 +260,41 @@ export const jobNameSchema = z.enum([
 
 // Export the same runtime error constructor across CommonJS / ESM boundaries.
 export { ZodError } from 'zod';
+
+export const degreeOptions = [
+  { value: 'BACHELOR', slug: 'bachelors', label: "Bachelor's" },
+  { value: 'MASTER', slug: 'masters', label: "Master's" },
+  { value: 'PHD', slug: 'phd', label: 'PhD' },
+  { value: 'FELLOWSHIP', slug: 'fellowship', label: 'Fellowship' },
+  { value: 'POSTDOC', slug: 'postdoctoral', label: 'Postdoctoral' },
+  { value: 'INTERNSHIP', slug: 'internship', label: 'Internship' },
+] as const;
+export const fundingLabels = {
+  FULL: 'Fully Funded',
+  PARTIAL: 'Partial Funding',
+  TUITION_ONLY: 'Tuition Only',
+  STIPEND_ONLY: 'Stipend Only',
+};
+export const englishLabels = {
+  REQUIRED: 'English proof required',
+  WAIVED: 'English proof waived',
+  ALTERNATIVE_ACCEPTED: 'Alternative proof accepted',
+  NOT_SPECIFIED: 'Not specified',
+};
+
+export const scholarshipEventSchema = z
+  .object({ type: z.enum(['VIEW', 'OUTBOUND_CLICK']) })
+  .strict();
+
+export function isOfficialLinkVerified(item: {
+  isSample: boolean;
+  linkVerifiedAt: string | null;
+  linkCheckFailedAt?: string | null;
+}) {
+  if (item.isSample || !item.linkVerifiedAt) return false;
+  const checked = Date.parse(item.linkVerifiedAt);
+  return (
+    Number.isFinite(checked) &&
+    (!item.linkCheckFailedAt || Date.parse(item.linkCheckFailedAt) < checked)
+  );
+}

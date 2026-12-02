@@ -1,9 +1,9 @@
 'use client';
 import { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { CountryPicker } from './country-picker';
 import { CostFields, DocumentFields } from './structured-fields';
 import {
-  countryCodes,
   scholarshipInputSchema,
   type Scholarship,
   type ScholarshipInput,
@@ -46,6 +46,13 @@ export function Editor({ initial }: Props) {
   const [message, setMessage] = useState('');
   const [banner, setBanner] = useState(initial?.bannerImageUrl ?? '');
   const [uploading, setUploading] = useState(false);
+  const [hostCountry, setHostCountry] = useState(initial?.hostCountry ?? '');
+  const [eligibleCountries, setEligibleCountries] = useState(
+    initial?.eligibleCountries ?? [],
+  );
+  const [excludedCountries, setExcludedCountries] = useState(
+    initial?.excludedCountries ?? [],
+  );
   const [coveredItems, setCoveredItems] = useState<
     ScholarshipInput['coveredItems']
   >(initial?.coveredItems ?? []);
@@ -140,6 +147,10 @@ export function Editor({ initial }: Props) {
     );
   }
   async function save(status: ScholarshipInput['status']) {
+    if (!hostCountry) {
+      setMessage('Choose a host country from the country list.');
+      return;
+    }
     const form = formRef.current;
     if (!form || !form.reportValidity()) return;
     setBusy(true);
@@ -148,16 +159,14 @@ export function Editor({ initial }: Props) {
       const f = new FormData(form);
       const raw: Record<string, unknown> = Object.fromEntries(f);
       for (const k of ['degreeLevels', 'eligibleRegions']) raw[k] = f.getAll(k);
-      for (const k of [
-        'fieldsOfStudy',
-        'eligibleCountries',
-        'excludedCountries',
-        'tags',
-      ])
+      for (const k of ['fieldsOfStudy', 'tags'])
         raw[k] = String(f.get(k) ?? '')
           .split(',')
           .map((v) => v.trim())
           .filter(Boolean);
+      raw.hostCountry = hostCountry;
+      raw.eligibleCountries = eligibleCountries;
+      raw.excludedCountries = excludedCountries;
       raw.coveredItems = coveredItems;
       raw.outOfPocketItems = outOfPocketItems;
       raw.requiredDocuments = requiredDocuments;
@@ -234,12 +243,12 @@ export function Editor({ initial }: Props) {
             'ORGANIZATION',
             'OTHER',
           ])}
-          {text(
-            'hostCountry',
-            'Host country (ISO alpha-2, e.g. DE)',
-            'text',
-            true,
-          )}
+          <CountryPicker
+            label="Host country"
+            value={hostCountry ? [hostCountry] : []}
+            onChange={(v) => setHostCountry(v[0] ?? '')}
+            required
+          />
           {select('hostRegion', 'Host region', regions)}
         </div>
         <label>
@@ -291,7 +300,14 @@ export function Editor({ initial }: Props) {
           {select(
             'degreeLevels',
             'Degree levels',
-            ['BACHELOR', 'MASTER', 'PHD', 'POSTDOC', 'INTERNSHIP'],
+            [
+              'BACHELOR',
+              'MASTER',
+              'PHD',
+              'FELLOWSHIP',
+              'POSTDOC',
+              'INTERNSHIP',
+            ],
             true,
           )}
           {list('fieldsOfStudy', 'Fields of study')}
@@ -314,14 +330,21 @@ export function Editor({ initial }: Props) {
         {check('openToAfricanStudents', 'Open to African students')}
         <div className="two">
           {select('eligibleRegions', 'Eligible regions', regions, true)}
-          {list('eligibleCountries', 'Eligible countries (ISO alpha-2)')}
-          {list('excludedCountries', 'Excluded countries (ISO alpha-2)')}
+          <CountryPicker
+            label="Eligible countries"
+            value={eligibleCountries}
+            onChange={setEligibleCountries}
+            multiple
+            disabledCodes={excludedCountries}
+          />
+          <CountryPicker
+            label="Excluded countries"
+            value={excludedCountries}
+            onChange={setExcludedCountries}
+            multiple
+            disabledCodes={eligibleCountries}
+          />
         </div>
-        <datalist id="countries">
-          {countryCodes.map((c) => (
-            <option key={c} value={c} />
-          ))}
-        </datalist>
       </fieldset>
       <fieldset>
         <legend>Application</legend>

@@ -11,7 +11,8 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
-    "admin:create": "tsx src/cli/admin-create.ts"
+    "admin:create": "tsx src/cli/admin-create.ts",
+    "storage:verify": "tsx scripts/verify-storage.ts"
   },
   "dependencies": {
     "@scholara/shared": "workspace:*",
