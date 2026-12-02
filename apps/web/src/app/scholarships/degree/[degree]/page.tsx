@@ -1,5 +1,8 @@
 import { notFound, permanentRedirect } from 'next/navigation';
 import { degreeOptions } from '@scholara/shared';
+import { getScholarships } from '@/lib/api';
+import { apiQuery, rawSearchQuery } from '@/lib/search';
+import { filterSchema } from '@scholara/shared';
 import { SearchResults } from '@/components/search-results';
 import { PublicHeader, PublicFooter } from '@/components/public-shell';
 import type { SearchParams } from '@/lib/search';
@@ -22,6 +25,11 @@ export async function generateMetadata({
     title: `${d.label} scholarships`,
     description: `Find ${d.label} funding with clear eligibility, application deadlines and transparent costs.`,
     alternates: { canonical: path },
+    twitter: {
+      card: 'summary' as const,
+      title: `${d.label} scholarships`,
+      description: `Compare ${d.label} funding, requirements and costs.`,
+    },
     openGraph: { title: `${d.label} scholarships | Scholara`, url: path },
     robots: Object.values(await searchParams).some(Boolean)
       ? { index: false, follow: true }
@@ -38,11 +46,24 @@ export default async function Degree({
   const { degree } = await params;
   const d = findDegree(degree);
   if (!d) notFound();
-  if (degree !== d.slug) permanentRedirect('/scholarships/degree/' + d.slug);
+  if (degree !== d.slug) {
+    const q = rawSearchQuery(await searchParams);
+    permanentRedirect(
+      '/scholarships/degree/' + d.slug + (q.size ? '?' + q : ''),
+    );
+  }
+  if (
+    (
+      await getScholarships(
+        '?' + apiQuery(filterSchema.parse({ degreeLevel: [d.value] })),
+      )
+    ).total === 0
+  )
+    notFound();
   return (
     <>
       <PublicHeader />
-      <main className="container">
+      <main id="main-content" className="container">
         <p className="eyebrow">Your academic path</p>
         <h1 className="page-title">{d.label} scholarships</h1>
         <p className="muted">
@@ -52,8 +73,18 @@ export default async function Degree({
         <SearchResults
           params={await searchParams}
           base={'/scholarships/degree/' + d.slug}
-          locked={{ degreeLevel: d.value }}
+          locked={{ degreeLevel: [d.value] }}
         />
+        <nav
+          className="landing-links"
+          aria-label="Related scholarship collections"
+        >
+          <a href="/scholarships/africa">
+            Scholarships open to African students
+          </a>
+          <a href="/scholarships">All scholarships</a>
+          <a href="/about">How we verify scholarships</a>
+        </nav>
       </main>
       <PublicFooter />
     </>

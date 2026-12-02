@@ -13,12 +13,12 @@ describe('shareable discovery filters', () => {
     });
     expect(error).toBeNull();
     expect(filters).toMatchObject({
-      hostCountry: 'GB',
-      degreeLevel: 'MASTER',
-      fundingType: 'FULL',
+      hostCountry: ['GB'],
+      degreeLevel: ['MASTER'],
+      fundingType: ['FULL'],
       englishRequirement: 'WAIVED',
       deadlineWindow: 'open',
-      openToAfricanStudents: 'true',
+      openToAfricanStudents: true,
       nationality: 'NG',
     });
     expect(searchQuery(filters).get('hostCountry')).toBe('united-kingdom');
@@ -35,7 +35,7 @@ describe('shareable discovery filters', () => {
       ...f,
       page: 2,
       limit: 1,
-      openToAfricanStudents: 'true',
+      openToAfricanStudents: true,
     });
     expect(q.get('degreeLevel')).toBe('fellowship');
     expect(q.get('hostCountry')).toBe('germany');
@@ -46,10 +46,10 @@ describe('shareable discovery filters', () => {
   it('locks country and degree landing-page constraints', () => {
     const { filters } = parseSearch(
       { hostCountry: 'canada', degreeLevel: 'phd' },
-      { hostCountry: 'DE', degreeLevel: 'MASTER' },
+      { hostCountry: ['DE'], degreeLevel: ['MASTER'] },
     );
-    expect(filters.hostCountry).toBe('DE');
-    expect(filters.degreeLevel).toBe('MASTER');
+    expect(filters.hostCountry).toEqual(['DE']);
+    expect(filters.degreeLevel).toEqual(['MASTER']);
   });
   it('fails gracefully for invalid queries and ignores tracking parameters', () => {
     expect(parseSearch({ hostCountry: 'fake' }).error).toBeTruthy();

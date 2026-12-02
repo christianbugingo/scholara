@@ -2,21 +2,25 @@ import Image from 'next/image';
 import Link from 'next/link';
 import Markdown from 'react-markdown';
 import { notFound } from 'next/navigation';
-import { getScholarship, ApiError } from '@/lib/api';
+import { getScholarship, publicApi, ApiError } from '@/lib/api';
 import { PublicHeader, PublicFooter } from '@/components/public-shell';
-import { Checklist } from '@/components/checklist';
 import {
-  ScholarshipEngagement,
-  OfficialLink,
-} from '@/components/scholarship-engagement';
+  scholarshipStructuredData,
+  serializeStructuredData,
+} from '@/lib/structured-data';
+import { Checklist } from '@/components/checklist';
+
 import {
   isOfficialLinkVerified,
+  deadlineState,
+  daysUntil,
   countryName,
   countrySlug,
   degreeOptions,
   fundingLabels,
   englishLabels,
   type ScholarshipInput,
+  type Scholarship,
 } from '@scholara/shared';
 function date(value: string) {
   return new Date(value).toLocaleDateString('en-GB', {
@@ -72,8 +76,13 @@ function Costs({ items }: { items: ScholarshipInput['coveredItems'] }) {
           <strong>{v.label}</strong>
           <div>
             {v.amount != null
-              ? `${v.currency ?? 'Currency not specified'} ${v.amount.toLocaleString('en-GB')}`
-              : 'Amount not specified — confirm with provider'}
+              ? v.currency
+                ? new Intl.NumberFormat('en-GB', {
+                    style: 'currency',
+                    currency: v.currency,
+                  }).format(v.amount)
+                : `${v.amount.toLocaleString('en-GB')} — currency: Not specified`
+              : 'Not specified — check the official site'}
           </div>
           {v.notes && <p className="muted">{v.notes}</p>}
         </li>
@@ -99,58 +108,48 @@ export default async function Detail({
     if (e instanceof ApiError && [404, 410].includes(e.status)) notFound();
     throw e;
   }
-  const canonical =
-    (process.env.WEB_URL ?? 'http://localhost:3000') + '/scholarships/' + slug;
-  const standardDocuments = [
-    {
-      key: 'preparation-sop',
-      label: 'Statement of purpose (SOP)',
-      required: false,
-    },
-    { key: 'preparation-cv', label: 'CV / résumé', required: false },
-    {
-      key: 'preparation-transcripts',
-      label: 'Academic transcripts',
-      required: false,
-    },
-    {
-      key: 'preparation-references',
-      label: 'Reference letters',
-      required: false,
-    },
-  ];
-  const structured = {
-    '@context': 'https://schema.org',
-    '@type': 'EducationalOccupationalProgram',
-    '@id': canonical + '#program',
-    name: s.title,
-    description: s.summary,
-    url: canonical,
-    provider: {
-      '@type': 'Organization',
-      name: s.providerName,
-      url: s.officialUrl,
-    },
-    educationalLevel: s.degreeLevels.map(
-      (d) => degreeOptions.find((v) => v.value === d)?.label ?? d,
-    ),
-    ...(s.deadline ? { applicationDeadline: s.deadline.slice(0, 10) } : {}),
-    ...(s.bannerImageUrl ? { image: s.bannerImageUrl } : {}),
-  };
+  const state = deadlineState(s);
+  const remaining = s.deadline && !s.isRolling ? daysUntil(s.deadline) : null;
+  const also = await publicApi<Scholarship[]>(
+    '/scholarships/' + s.slug + '/related',
+  ).catch(() => []);
+  const structured = scholarshipStructuredData(
+    s,
+    process.env.WEB_URL ?? 'http://localhost:3000',
+  );
   return (
     <>
       <PublicHeader />
-      <main className="container detail">
+      <main id="main-content" className="container detail">
         <nav aria-label="Breadcrumb">
-          <Link href="/scholarships">Scholarships</Link> /{' '}
-          <Link href={'/scholarships/country/' + countrySlug(s.hostCountry)}>
+          <Link prefetch={false} href="/scholarships">
+            Scholarships
+          </Link>{' '}
+          /{' '}
+          <Link
+            prefetch={false}
+            href={'/scholarships/country/' + countrySlug(s.hostCountry)}
+          >
             {countryName(s.hostCountry)}
           </Link>
         </nav>
         {s.isSample && (
           <p className="notice">
-            FAKE SAMPLE — This fictional scholarship is for demonstration only.
-            Do not apply or make payments.
+            Sample listing — This fictional scholarship is for demonstration
+            only. Do not apply or make payments.
+          </p>
+        )}
+        {state === 'closed' && (
+          <p className="notice closed-banner" role="status">
+            Applications closed. This listing is available for reference for 30
+            days after its deadline. Check the official site for future intakes.
+          </p>
+        )}
+        {remaining !== null && remaining >= 0 && (
+          <p className={remaining <= 30 ? 'deadline-highlight' : 'muted'}>
+            {remaining === 0
+              ? 'Applications close today'
+              : `${remaining} days until the deadline`}
           </p>
         )}
         {s.bannerImageUrl && (
@@ -173,6 +172,7 @@ export default async function Detail({
           {s.degreeLevels.map((d) => (
             <Link
               key={d}
+              prefetch={false}
               className="badge"
               href={
                 '/scholarships/degree/' +
@@ -201,11 +201,22 @@ export default async function Detail({
                 <p className="badge">
                   {s.linkCheckFailedAt
                     ? 'Latest official link check failed'
-                    : 'Official link not yet verified'}
+                    : 'Link not yet verified'}
                 </p>
               )}
             </div>
-            {!s.isSample && <OfficialLink url={s.officialUrl} slug={s.slug} />}
+            {!s.isSample && (
+              <a
+                className="button"
+                href={s.officialUrl}
+                data-official-link
+                data-scholarship-slug={s.slug}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+              >
+                Visit the official site ↗
+              </a>
+            )}
           </div>
         </div>
         <section className="card">
@@ -216,11 +227,11 @@ export default async function Detail({
           </p>
           <div className="two">
             <div className="cost-column">
-              <h3>What is Covered</h3>
+              <h3>What is covered</h3>
               <Costs items={s.coveredItems} />
             </div>
             <div className="cost-column out-of-pocket">
-              <h3>Hidden / Out-of-Pocket Costs</h3>
+              <h3>What you pay out-of-pocket</h3>
               <Costs items={s.outOfPocketItems} />
               <p className="muted">
                 Check application fees, visa fees, flights and health insurance
@@ -262,7 +273,7 @@ export default async function Detail({
                 ? 'Rolling applications'
                 : s.deadline
                   ? date(s.deadline)
-                  : 'Not specified — confirm with provider'}
+                  : 'Not specified — check the official site'}
             </p>
           </div>
           {s.englishNotes && (
@@ -275,7 +286,7 @@ export default async function Detail({
             <strong>Eligible countries: </strong>
             {s.eligibleCountries.length
               ? s.eligibleCountries.map(countryName).join(', ')
-              : 'See regional eligibility and official requirements'}
+              : 'Not specified — check the official site'}
           </p>
           {s.eligibleRegions.length > 0 && (
             <p>
@@ -324,25 +335,37 @@ export default async function Detail({
           <h2>Your document checklist</h2>
           {!s.requiredDocuments.length && (
             <p className="notice">
-              The provider has not specified documents. These are common
-              preparation suggestions, not verified requirements.
+              Document requirements: Not specified. Check the official site.
             </p>
           )}
           <Checklist
             key={s.id}
             id={s.id}
-            documents={
-              s.requiredDocuments.length
-                ? s.requiredDocuments
-                : standardDocuments
-            }
+            slug={s.slug}
+            track={!s.isSample}
+            documents={s.requiredDocuments}
           />
         </section>
-        {!s.isSample && <ScholarshipEngagement slug={s.slug} />}
+        {also.length > 0 && (
+          <section aria-label="Related scholarships">
+            <h2>Related scholarships</h2>
+            <div className="grid">
+              {also.map((item) => (
+                <article key={item.id} className="card">
+                  <a href={'/scholarships/' + item.slug}>{item.title}</a>
+                  <p>{countryName(item.hostCountry)}</p>
+                  {item.isSample && (
+                    <span className="badge sample">Sample listing</span>
+                  )}
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(structured).replace(/</g, '\u003c'),
+            __html: serializeStructuredData(structured),
           }}
         />
       </main>

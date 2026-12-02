@@ -12,6 +12,12 @@ export async function generateMetadata({
     description:
       'Filter scholarships by host country, degree, funding, English proof and deadline.',
     alternates: { canonical: '/scholarships' },
+    twitter: {
+      card: 'summary' as const,
+      title: 'Find scholarships | Scholara',
+      description:
+        'Filter scholarships by eligibility, country, funding and deadlines.',
+    },
     openGraph: { title: 'Find scholarships | Scholara', url: '/scholarships' },
     robots: Object.values(p).some(Boolean)
       ? { index: false, follow: true }
@@ -26,7 +32,7 @@ export default async function Scholarships({
   return (
     <>
       <PublicHeader />
-      <main className="container">
+      <main id="main-content" className="container">
         <p className="eyebrow">Your next chapter</p>
         <h1 className="page-title">Find the funding that fits.</h1>
         <p className="muted">

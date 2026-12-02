@@ -133,9 +133,11 @@ test('admin can create, publish, edit, and delete a sample', async ({
   await expect(page.getByRole('heading', { level: 1 })).toContainText(
     'Sample E2E Award',
   );
-  await expect(page.getByText('FAKE SAMPLE —')).toBeVisible();
   await expect(
-    page.getByRole('link', { name: 'Germany', exact: true }),
+    page.getByText('Sample listing —', { exact: false }).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Germany', exact: true }).first(),
   ).toBeVisible();
   await expect(
     page.locator('p').filter({ hasText: 'Eligible countries:' }),

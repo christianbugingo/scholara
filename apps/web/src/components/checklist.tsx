@@ -4,9 +4,13 @@ import type { ScholarshipInput } from '@scholara/shared';
 export function Checklist({
   id,
   documents,
+  slug,
+  track = false,
 }: {
   id: string;
   documents: ScholarshipInput['requiredDocuments'];
+  slug?: string;
+  track?: boolean;
 }) {
   const [done, setDone] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
@@ -23,6 +27,32 @@ export function Checklist({
     }
     setReady(true);
   }, [id]);
+  useEffect(() => {
+    if (!track || !slug) return;
+    const record = (type: 'VIEW' | 'OUTBOUND_CLICK') => {
+      void fetch(
+        '/api/v1/scholarships/' + encodeURIComponent(slug) + '/events',
+        {
+          method: 'POST',
+          credentials: 'omit',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type }),
+          keepalive: true,
+        },
+      ).catch(() => undefined);
+    };
+    record('VIEW');
+    const clicked = (event: MouseEvent) => {
+      const target =
+        event.target instanceof Element
+          ? event.target.closest('a[data-official-link]')
+          : null;
+      if (target?.getAttribute('data-scholarship-slug') === slug)
+        record('OUTBOUND_CLICK');
+    };
+    document.addEventListener('click', clicked);
+    return () => document.removeEventListener('click', clicked);
+  }, [slug, track]);
   function toggle(key: string) {
     const next = done.includes(key)
       ? done.filter((k) => k !== key)
@@ -36,9 +66,22 @@ export function Checklist({
   }
   return (
     <div className="checklist">
-      <p className="muted">
-        Saved in this browser. {completed.length}/{documents.length} ready.
-      </p>
+      {documents.length > 0 ? (
+        <>
+          <p className="muted">
+            Saved in this browser. {completed.length}/{documents.length} ready.
+          </p>
+          <progress
+            aria-label="Document checklist progress"
+            max={documents.length}
+            value={completed.length}
+          />
+        </>
+      ) : (
+        <p className="muted">
+          Checklist: Not specified — check the official site.
+        </p>
+      )}
       {documents.map((d) => (
         <label key={d.key}>
           <input

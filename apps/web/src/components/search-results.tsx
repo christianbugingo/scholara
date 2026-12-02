@@ -1,292 +1,382 @@
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import {
   countries,
   countryName,
-  countrySlug,
   degreeOptions,
-  fundingLabels,
-  englishLabels,
+  countrySlug,
   type ScholarshipFilters,
+  type FilterFacets,
 } from '@scholara/shared';
 import { getScholarships, publicApi } from '@/lib/api';
 import {
   parseSearch,
   apiQuery,
   searchQuery,
+  removeFilter,
   fundingOptions,
   englishOptions,
   type SearchParams,
 } from '@/lib/search';
+import { ScholarshipCard } from './scholarship-card';
 export async function SearchResults({
   params,
   base = '/scholarships',
   locked = {},
+  requireResults = false,
 }: {
   params: SearchParams;
   base?: string;
   locked?: Partial<ScholarshipFilters>;
+  requireResults?: boolean;
 }) {
   const { filters: f, query, error } = parseSearch(params, locked);
   let data;
-  let facets:
-    | {
-        hostCountries: { hostCountry: string; _count: number }[];
-        fundingTypes: { fundingType: string; _count: number }[];
-        degreeLevels: Record<string, number>;
-      }
-    | undefined;
+  let facets: FilterFacets | undefined;
   let unavailable = false;
   try {
-    const result = await Promise.all([
+    [data, facets] = await Promise.all([
       getScholarships('?' + apiQuery(f)),
-      publicApi<NonNullable<typeof facets>>(
-        '/meta/filters?' + apiQuery(f),
-      ).catch(() => undefined),
+      publicApi<FilterFacets>('/meta/filters?' + apiQuery(f)).catch(
+        () => undefined,
+      ),
     ]);
-    data = result[0];
-    facets = result[1];
   } catch {
     unavailable = true;
   }
-  const toggle = new URLSearchParams(query);
-  toggle.delete('page');
-  if (f.openToAfricanStudents === 'true')
-    toggle.delete('openToAfricanStudents');
-  else toggle.set('openToAfricanStudents', 'true');
-  function field(
+  if (requireResults && data?.total === 0 && !error) notFound();
+  const toggle = removeFilter(query, 'openToAfricanStudents');
+  if (!f.openToAfricanStudents) toggle.set('openToAfricanStudents', 'true');
+  const lockedKeys = new Set(Object.keys(locked));
+  const chips: [string, string, string][] = [];
+  for (const [key, value] of query) {
+    if (['page', 'limit', 'sort'].includes(key) || lockedKeys.has(key))
+      continue;
+    let label = value;
+    if (key === 'hostCountry' || key === 'eligibleCountry')
+      label = countryName(
+        key === 'eligibleCountry'
+          ? f.eligibleCountry!
+          : f.hostCountry.find((c) => countrySlug(c) === value)!,
+      );
+    else if (key === 'degreeLevel')
+      label = degreeOptions.find((d) => d.slug === value)?.label ?? value;
+    else if (key === 'fundingType')
+      label = fundingOptions.find((d) => d.slug === value)?.label ?? value;
+    else if (key === 'englishRequirement')
+      label = englishOptions.find((d) => d.slug === value)?.label ?? value;
+    else if (key === 'openToAfricanStudents')
+      label = f.openToAfricanStudents
+        ? 'Open to African students'
+        : 'African eligibility: no';
+    else if (key === 'eligibleRegion') label = value.replaceAll('_', ' ');
+    else if (key === 'deadlineWindow')
+      label =
+        {
+          closingSoon: 'Closing in 30 days',
+          next3Months: 'Next 3 months',
+          rolling: 'Rolling',
+          open: 'Open',
+        }[value] ?? value;
+    chips.push([key, value, label]);
+  }
+  function select(
     name: string,
     label: string,
     options: readonly { slug: string; label: string }[],
     current?: string,
-    disabled = false,
   ) {
     return (
-      <label>
-        {label}
-        <select name={name} defaultValue={current ?? ''} disabled={disabled}>
-          <option value="">Any {label.toLowerCase()}</option>
+      <div className="filter-field">
+        <label htmlFor={'search-' + name}>{label}</label>
+        <select id={'search-' + name} name={name} defaultValue={current ?? ''}>
+          <option value="">All options</option>
           {options.map((o) => (
             <option key={o.slug} value={o.slug}>
               {o.label}
             </option>
           ))}
         </select>
-      </label>
+      </div>
     );
   }
-  return (
-    <section id="opportunities" className="stack">
-      <form action={base} className="filter-panel">
-        <label className="search-query">
-          Search scholarships
-          <input
-            type="search"
-            name="q"
-            defaultValue={f.q ?? ''}
-            placeholder="Subject, university or award"
-            maxLength={200}
-          />
-        </label>
-        {field(
-          'hostCountry',
-          'Host country',
-          countries.map((c) => ({
-            slug: c.slug,
-            label:
-              c.name +
-              (facets
-                ? ' (' +
-                  (facets.hostCountries.find(
-                    (row) => row.hostCountry === c.code,
-                  )?._count ?? 0) +
-                  ')'
-                : ''),
-          })),
-          f.hostCountry ? countrySlug(f.hostCountry) : undefined,
-          !!locked.hostCountry,
-        )}
-        {field(
-          'degreeLevel',
-          'Degree level',
-          degreeOptions,
-          degreeOptions.find((v) => v.value === f.degreeLevel)?.slug,
-          !!locked.degreeLevel,
-        )}
-        {field(
-          'fundingType',
-          'Funding type',
-          fundingOptions,
-          fundingOptions.find((v) => v.value === f.fundingType)?.slug,
-        )}
-        {field(
-          'englishRequirement',
-          'IELTS / English proof',
-          englishOptions,
-          englishOptions.find((v) => v.value === f.englishRequirement)?.slug,
-        )}
-        {field(
-          'deadlineWindow',
-          'Deadline',
-          [
-            { slug: 'closing-soon', label: 'Closing soon (14 days)' },
-            { slug: 'open', label: 'Open applications' },
-            { slug: 'next-3-months', label: 'Next 3 months' },
-          ],
-          f.deadlineWindow,
-        )}
-        {field(
-          'nationality',
-          'Your nationality',
-          countries.map((c) => ({ slug: c.slug, label: c.name })),
-          f.nationality ? countrySlug(f.nationality) : undefined,
-        )}
-        {field(
-          'sort',
-          'Sort',
-          [
-            { slug: 'newest', label: 'Newest first' },
-            { slug: 'deadline', label: 'Deadline first' },
-          ],
-          f.sort,
-        )}
-        <label className="toggle-field">
-          <span>
+  function checks(
+    name: 'hostCountry' | 'degreeLevel' | 'fundingType',
+    label: string,
+    options: readonly { value: string; slug: string; label: string }[],
+    values: string[],
+  ) {
+    return (
+      <fieldset className="filter-choices">
+        <legend>{label}</legend>
+        {options.map((o) => (
+          <label key={o.value}>
             <input
-              name="openToAfricanStudents"
               type="checkbox"
-              value="true"
-              defaultChecked={f.openToAfricanStudents === 'true'}
-            />{' '}
-            Open to African Students
-          </span>
-        </label>
-        <div className="row">
-          <button>Find opportunities ↗</button>
-          <Link href={base}>Clear filters</Link>
+              name={name}
+              value={o.slug}
+              defaultChecked={values.includes(o.value)}
+              disabled={lockedKeys.has(name)}
+            />
+            <span>{o.label}</span>
+          </label>
+        ))}
+      </fieldset>
+    );
+  }
+  const popularCountries = countries.filter(
+    (c) =>
+      f.hostCountry.includes(c.code) ||
+      facets?.hostCountries.some((row) => row.hostCountry === c.code),
+  );
+  const countryChoices = (
+    popularCountries.length ? popularCountries : countries
+  ).map((c) => ({
+    value: c.code,
+    slug: c.slug,
+    label:
+      c.name +
+      (facets
+        ? ' (' +
+          (facets.hostCountries.find((row) => row.hostCountry === c.code)
+            ?._count ?? 0) +
+          ')'
+        : ''),
+  }));
+  return (
+    <section id="opportunities" className="discovery">
+      <form action={base} className="discovery-form">
+        <div className="search-bar">
+          <label htmlFor="scholarship-search">Search scholarships</label>
+          <div>
+            <input
+              type="search"
+              id="scholarship-search"
+              name="q"
+              defaultValue={f.q ?? ''}
+              placeholder="Subject, university, scholarship or field"
+              maxLength={200}
+            />
+            <button>Search ↗</button>
+          </div>
         </div>
-      </form>
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="row">
-        <h2>{data ? `${data.total} scholarships` : 'Explore scholarships'}</h2>
-        <Link
-          className={
-            'button ' + (f.openToAfricanStudents === 'true' ? '' : 'secondary')
-          }
-          aria-label={
-            'Open to African Students — ' +
-            (f.openToAfricanStudents === 'true'
-              ? 'enabled, turn off'
-              : 'disabled, turn on')
-          }
-          href={base + '?' + toggle + '#opportunities'}
-        >
-          Open to African Students{' '}
-          {f.openToAfricanStudents === 'true' ? '✓' : '→'}
-        </Link>
-      </div>
-      {unavailable ? (
-        <p role="status" className="notice">
-          Scholarship listings are temporarily unavailable. Please try again
-          shortly.
-        </p>
-      ) : data?.items.length ? (
-        <div className="grid">
-          {data.items.map((s) => (
-            <article className="card scholarship-card" key={s.id}>
-              {s.isSample && (
-                <span className="badge sample">
-                  FAKE SAMPLE · NOT AN OPPORTUNITY
-                </span>
+        <div className="search-layout">
+          <details open className="filter-drawer">
+            <summary>
+              Filter scholarships {chips.length > 0 && `(${chips.length})`}
+            </summary>
+            <div className="filter-panel">
+              <h2>Find your fit</h2>
+              {select(
+                'eligibleCountry',
+                'Your nationality',
+                countries.map((c) => ({ slug: c.slug, label: c.name })),
+                f.eligibleCountry ? countrySlug(f.eligibleCountry) : undefined,
               )}
-              <p className="eyebrow">
-                <Link
-                  prefetch={false}
-                  href={'/scholarships/country/' + countrySlug(s.hostCountry)}
-                >
-                  {countryName(s.hostCountry)}
-                </Link>{' '}
-                · {fundingLabels[s.fundingType]}
+              {select(
+                'eligibleRegion',
+                'Eligible region',
+                [
+                  'AFRICA',
+                  'EUROPE',
+                  'ASIA',
+                  'NORTH_AMERICA',
+                  'SOUTH_AMERICA',
+                  'OCEANIA',
+                  'GLOBAL',
+                ].map((v) => ({ slug: v, label: v.replaceAll('_', ' ') })),
+                f.eligibleRegion,
+              )}
+              {checks(
+                'degreeLevel',
+                'Degree level',
+                degreeOptions,
+                f.degreeLevel,
+              )}
+              <details className="country-filter">
+                <summary>
+                  Host country{' '}
+                  {f.hostCountry.length
+                    ? `(${f.hostCountry.length} selected)`
+                    : ''}
+                </summary>
+                {checks(
+                  'hostCountry',
+                  'Study destinations',
+                  countryChoices,
+                  f.hostCountry,
+                )}
+                {popularCountries.length > 0 && (
+                  <details>
+                    <summary>More destinations</summary>
+                    {checks(
+                      'hostCountry',
+                      'Other countries',
+                      countries
+                        .filter(
+                          (c) =>
+                            !popularCountries.some((p) => p.code === c.code),
+                        )
+                        .map((c) => ({
+                          value: c.code,
+                          slug: c.slug,
+                          label: c.name,
+                        })),
+                      f.hostCountry,
+                    )}
+                  </details>
+                )}
+              </details>
+              {checks(
+                'fundingType',
+                'Funding type',
+                fundingOptions,
+                f.fundingType,
+              )}
+              {select(
+                'englishRequirement',
+                'IELTS / TOEFL',
+                englishOptions,
+                englishOptions.find((v) => v.value === f.englishRequirement)
+                  ?.slug,
+              )}
+              {select(
+                'deadlineWindow',
+                'Deadline',
+                [
+                  { slug: 'open', label: 'Open applications' },
+                  { slug: 'closingSoon', label: 'Closing soon (30 days)' },
+                  { slug: 'next3Months', label: 'Next 3 months' },
+                  { slug: 'rolling', label: 'Rolling applications' },
+                ],
+                f.deadlineWindow,
+              )}
+              <label className="toggle-field">
+                <span>
+                  <input
+                    type="checkbox"
+                    name="openToAfricanStudents"
+                    value="true"
+                    defaultChecked={f.openToAfricanStudents === true}
+                    disabled={lockedKeys.has('openToAfricanStudents')}
+                  />{' '}
+                  Open to African students
+                </span>
+              </label>
+              <button>Apply filters</button>
+              <Link href={base}>Clear all</Link>
+            </div>
+          </details>
+          <div className="results-panel">
+            {error && (
+              <p className="notice" role="alert">
+                {error}
               </p>
+            )}
+            <div className="row results-heading">
               <h2>
-                <Link prefetch={false} href={'/scholarships/' + s.slug}>
-                  {s.title}
-                </Link>
+                {data ? `${data.total} scholarships` : 'Explore scholarships'}
               </h2>
-              <p className="muted">{s.summary}</p>
-              <div>
-                {s.degreeLevels.map((d) => (
+              {select(
+                'sort',
+                'Sort',
+                [
+                  { slug: 'relevance', label: 'Most relevant' },
+                  { slug: 'newest', label: 'Newest first' },
+                  { slug: 'deadline', label: 'Deadline first' },
+                ],
+                f.sort,
+              )}
+              <button className="secondary">Update sort</button>
+            </div>
+            <Link
+              className={
+                'button african-toggle ' +
+                (f.openToAfricanStudents ? '' : 'secondary')
+              }
+              href={base + '?' + toggle + '#opportunities'}
+              aria-label={
+                'Open to African students — ' +
+                (f.openToAfricanStudents
+                  ? 'enabled, turn off'
+                  : 'disabled, turn on')
+              }
+            >
+              Open to African students {f.openToAfricanStudents ? '✓' : '→'}
+            </Link>
+            {chips.length > 0 && (
+              <nav className="active-filters" aria-label="Active filters">
+                {chips.map(([key, value, label]) => (
                   <Link
-                    className="badge"
-                    key={d}
+                    key={key + value}
                     href={
-                      '/scholarships/degree/' +
-                      degreeOptions.find((o) => o.value === d)?.slug
+                      base +
+                      '?' +
+                      removeFilter(query, key, value) +
+                      '#opportunities'
                     }
+                    aria-label={'Remove ' + label + ' filter'}
                   >
-                    {degreeOptions.find((o) => o.value === d)?.label ?? d}
+                    {label} ×
                   </Link>
                 ))}
-              </div>
-              <span className="badge">
-                {englishLabels[s.englishRequirement]}
-              </span>
-              <p className="muted">
-                {s.isRolling
-                  ? 'Rolling applications'
-                  : s.deadline
-                    ? 'Closes ' +
-                      new Date(s.deadline).toLocaleDateString('en-GB', {
-                        timeZone: 'UTC',
-                      })
-                    : 'Deadline not specified'}
+                <Link href={base}>Clear all</Link>
+              </nav>
+            )}
+            {unavailable ? (
+              <p role="status" className="notice">
+                Scholarship listings are temporarily unavailable. Please try
+                again shortly.
               </p>
-              <Link prefetch={false} href={'/scholarships/' + s.slug}>
-                See eligibility & costs ↗
-              </Link>
-            </article>
-          ))}
+            ) : data?.items.length ? (
+              <div className="grid results-grid">
+                {data.items.map((s) => (
+                  <ScholarshipCard key={s.id} item={s} />
+                ))}
+              </div>
+            ) : (
+              <div className="card">
+                <h3>No matching scholarships</h3>
+                <p>
+                  Try removing a country, degree or funding filter. English
+                  alternatives and rolling deadlines can broaden your options.
+                </p>
+                <Link href={base}>Clear filters</Link>
+              </div>
+            )}
+            {data && (
+              <nav aria-label="Results pages" className="row">
+                {f.page > 1 && (
+                  <Link
+                    className="button secondary"
+                    href={
+                      base +
+                      '?' +
+                      searchQuery({ ...f, page: f.page - 1 }) +
+                      '#opportunities'
+                    }
+                  >
+                    ← Previous page
+                  </Link>
+                )}
+                {data.total > data.page * data.limit && (
+                  <Link
+                    className="button"
+                    href={
+                      base +
+                      '?' +
+                      searchQuery({ ...f, page: f.page + 1 }) +
+                      '#opportunities'
+                    }
+                  >
+                    Next page →
+                  </Link>
+                )}
+              </nav>
+            )}
+          </div>
         </div>
-      ) : (
-        <div className="card">
-          <h3>No matching scholarships</h3>
-          <p>Try broadening your country, degree or funding preferences.</p>
-          <Link href={base}>Reset filters</Link>
-        </div>
-      )}
-      {data && (
-        <nav aria-label="Results pages" className="row">
-          {f.page > 1 && (
-            <Link
-              className="button secondary"
-              href={
-                base +
-                '?' +
-                searchQuery({ ...f, page: f.page - 1 }) +
-                '#opportunities'
-              }
-            >
-              ← Previous page
-            </Link>
-          )}
-          {data.total > data.page * data.limit && (
-            <Link
-              className="button"
-              href={
-                base +
-                '?' +
-                searchQuery({ ...f, page: f.page + 1 }) +
-                '#opportunities'
-              }
-            >
-              Next page →
-            </Link>
-          )}
-        </nav>
-      )}
+      </form>
     </section>
   );
 }
