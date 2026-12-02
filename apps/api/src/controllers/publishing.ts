@@ -10,8 +10,8 @@ import { publishingService as service } from '../services/publishing';
 export const sitemap: RequestHandler = async (_req, res) => {
   res.json(await service.sitemap());
 };
-export const facets: RequestHandler = async (_req, res) => {
-  res.json(await service.facets());
+export const facets: RequestHandler = async (req, res) => {
+  res.json(await service.facets(filterSchema.parse(req.query)));
 };
 export const pending: RequestHandler = async (req, res) => {
   res.json(await service.pending(filterSchema.parse(req.query).limit));

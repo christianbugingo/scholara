@@ -7,7 +7,7 @@ export function PublicHeader() {
           scholara<span>✳</span>
         </Link>
         <nav aria-label="Main">
-          <Link href="/">Find scholarships</Link>
+          <Link href="/scholarships">Find scholarships</Link>
         </nav>
       </div>
     </header>

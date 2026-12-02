@@ -1,4 +1,6 @@
 import { prisma } from '../db';
+import { buildWhere } from './scholarships';
+import type { ScholarshipFilters } from '@scholara/shared';
 export const publishingRepository = {
   sitemap: () =>
     prisma.scholarship.findMany({
@@ -13,22 +15,42 @@ export const publishingRepository = {
           },
         ],
       },
-      select: { slug: true, updatedAt: true },
+      select: {
+        slug: true,
+        updatedAt: true,
+        hostCountry: true,
+        degreeLevels: true,
+      },
     }),
-  async facets() {
-    const where = {
-      status: 'PUBLISHED' as const,
-      OR: [
-        { isRolling: true },
-        { deadline: null },
-        { deadline: { gte: new Date(new Date().toISOString().slice(0, 10)) } },
-      ],
-    };
-    const [hostCountries, fundingTypes] = await Promise.all([
-      prisma.scholarship.groupBy({ by: ['hostCountry'], where, _count: true }),
-      prisma.scholarship.groupBy({ by: ['fundingType'], where, _count: true }),
-    ]);
-    return { hostCountries, fundingTypes };
+  async facets(filters: ScholarshipFilters) {
+    const [hostCountries, fundingTypes, englishRequirements, degrees] =
+      await Promise.all([
+        prisma.scholarship.groupBy({
+          by: ['hostCountry'],
+          where: buildWhere({ ...filters, hostCountry: undefined }),
+          _count: true,
+        }),
+        prisma.scholarship.groupBy({
+          by: ['fundingType'],
+          where: buildWhere({ ...filters, fundingType: undefined }),
+          _count: true,
+        }),
+        prisma.scholarship.groupBy({
+          by: ['englishRequirement'],
+          where: buildWhere({ ...filters, englishRequirement: undefined }),
+          _count: true,
+        }),
+        prisma.scholarship.groupBy({
+          by: ['degreeLevels'],
+          where: buildWhere({ ...filters, degreeLevel: undefined }),
+          _count: true,
+        }),
+      ]);
+    const degreeLevels: Record<string, number> = {};
+    for (const row of degrees)
+      for (const degree of row.degreeLevels)
+        degreeLevels[degree] = (degreeLevels[degree] ?? 0) + row._count;
+    return { hostCountries, fundingTypes, englishRequirements, degreeLevels };
   },
   pending: (limit: number) =>
     prisma.scholarship.findMany({

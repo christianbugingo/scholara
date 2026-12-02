@@ -10,6 +10,8 @@ export function Checklist({
 }) {
   const [done, setDone] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
+  const validKeys = new Set(documents.map((d) => d.key));
+  const completed = done.filter((key) => validKeys.has(key));
   useEffect(() => {
     try {
       const v: unknown = JSON.parse(
@@ -35,7 +37,7 @@ export function Checklist({
   return (
     <div className="checklist">
       <p className="muted">
-        Saved in this browser. {done.length}/{documents.length} ready.
+        Saved in this browser. {completed.length}/{documents.length} ready.
       </p>
       {documents.map((d) => (
         <label key={d.key}>

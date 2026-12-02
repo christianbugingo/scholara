@@ -63,7 +63,27 @@ test('admin can create, publish, edit, and delete a sample', async ({
   await page
     .getByLabel('University / organization')
     .fill('Sample E2E University');
-  await page.getByLabel('Host country').fill('DE');
+  await page
+    .getByRole('combobox', { name: 'Host country', exact: true })
+    .fill('Germany');
+  await page
+    .getByRole('combobox', { name: 'Host country', exact: true })
+    .press('ArrowDown');
+  await page
+    .getByRole('combobox', { name: 'Host country', exact: true })
+    .press('Enter');
+  await page
+    .getByRole('combobox', { name: 'Eligible countries', exact: true })
+    .fill('Nigeria');
+  await page.getByRole('option', { name: 'Nigeria', exact: true }).click();
+  await page
+    .getByRole('combobox', { name: 'Eligible countries', exact: true })
+    .fill('Ghana');
+  await page.getByRole('option', { name: 'Ghana', exact: true }).click();
+  await page
+    .getByRole('combobox', { name: 'Excluded countries', exact: true })
+    .fill('Canada');
+  await page.getByRole('option', { name: 'Canada', exact: true }).click();
   await page
     .getByRole('textbox', { name: 'Summary', exact: true })
     .fill('Fictional demo scholarship for browser verification only.');
@@ -114,6 +134,15 @@ test('admin can create, publish, edit, and delete a sample', async ({
     'Sample E2E Award',
   );
   await expect(page.getByText('FAKE SAMPLE —')).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Germany', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.locator('p').filter({ hasText: 'Eligible countries:' }),
+  ).toContainText('Nigeria, Ghana');
+  await expect(
+    page.locator('p').filter({ hasText: 'Excluded countries:' }),
+  ).toContainText('Canada');
   await expect(
     page.getByText('Sample visa fee', { exact: true }),
   ).toBeVisible();

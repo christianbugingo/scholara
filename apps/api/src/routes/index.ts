@@ -3,6 +3,7 @@ import { rateLimit } from 'express-rate-limit';
 import multer from 'multer';
 import { jobNameSchema } from '@scholara/shared';
 import * as auth from '../controllers/auth';
+import { event } from '../controllers/events';
 import * as scholarships from '../controllers/scholarships';
 import { requireAdmin, requireOwner } from '../middleware/auth';
 import * as publishing from '../controllers/publishing';
@@ -35,6 +36,16 @@ router.post('/admin/auth/logout', auth.logoutController);
 router.get('/admin/auth/me', requireAdmin, auth.meController);
 router.get('/scholarships', scholarships.list());
 router.get('/scholarships/:slug', scholarships.detail);
+router.post(
+  '/scholarships/:slug/events',
+  rateLimit({
+    windowMs: 60000,
+    limit: 30,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+  }),
+  event,
+);
 router.get('/sitemap-data', publishing.sitemap);
 router.get('/meta/filters', publishing.facets);
 const admin = Router();

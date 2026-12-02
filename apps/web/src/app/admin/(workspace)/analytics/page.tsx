@@ -9,8 +9,8 @@ export default async function Analytics() {
     <>
       <h1>Analytics</h1>
       <p className="muted">
-        Anonymous events over the last {data.windowDays} days. Event collection
-        arrives with the public experience in Phase 2.
+        Anonymous events over the last {data.windowDays} days. Views and
+        official portal clicks are recorded without student identifiers.
       </p>
       <div className="grid">
         {['VIEW', 'OUTBOUND_CLICK', 'BOOKMARK'].map((type) => (
